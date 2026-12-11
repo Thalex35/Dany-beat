@@ -16,6 +16,7 @@ import { AuthProvider } from "../lib/auth";
 import { PlayerProvider } from "../lib/player";
 import { PlayerBar } from "../components/site/PlayerBar";
 import { PwaInstallPrompt } from "../components/site/PwaInstallPrompt";
+import { PwaSplashScreen } from "../components/site/PwaSplashScreen";
 import { Toaster } from "../components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { useRealtimeSync } from "../lib/realtime";
@@ -111,7 +112,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Écoutez et licenciez les instrumentales originales du producteur Dany Beats.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dany-beat.vercel.app/" },
+      { property: "og:image", content: "https://dany-beat.vercel.app/icons/app-icon-512.png" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Dany Beats — Instrumentales rap & trap premium" },
+      {
+        name: "twitter:description",
+        content: "Écoutez et licenciez les instrumentales originales du producteur Dany Beats.",
+      },
+      { name: "twitter:image", content: "https://dany-beat.vercel.app/icons/app-icon-512.png" },
       { name: "twitter:site", content: "@DanyBeats" },
     ],
     links: [
@@ -190,6 +199,7 @@ function RootContent() {
   return (
     <AuthProvider>
       <PlayerProvider>
+        <PwaSplashScreen />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <PlayerBar />

@@ -41,27 +41,36 @@ import { startPurchase } from "@/lib/contact";
 import { downloadFile, downloadName, useSignedUrl } from "@/lib/media";
 import { useSettings } from "@/lib/settings";
 import { PUBLIC_CATALOGUE_CACHE_MAX_AGE } from "@/lib/catalogue-cache";
+import { getBeatSocialMetadata } from "@/lib/beat-social";
 
 export const Route = createFileRoute("/beats_/$slug")({
   validateSearch: (search: Record<string, unknown>) => ({ autoplay: search["autoplay"] === true }),
-  head: ({ params }) => {
+  loader: ({ params }) => getBeatSocialMetadata({ data: params.slug }),
+  head: ({ params, loaderData }) => {
     const name = params.slug.replace(/-/g, " ");
-    const title = `${name} — instrumentale | Dany Beats`;
+    const title = loaderData?.metadata?.title ?? `${name} | DANY BEATS`;
+    const description =
+      loaderData?.metadata?.description ??
+      `Découvre ${name}, une nouvelle production musicale signée DANY BEATS.`;
+    const url = loaderData?.metadata?.url ?? `https://dany-beat.vercel.app/beats/${params.slug}`;
+    const image =
+      loaderData?.metadata?.image ?? "https://dany-beat.vercel.app/icons/app-icon-512.png";
     return {
       meta: [
         { title },
-        {
-          name: "description",
-          content: `Écoutez l'instrumentale « ${name} » : BPM, tonalité et licences disponibles, puis contactez le producteur sur WhatsApp pour l'acquérir.`,
-        },
+        { name: "description", content: description },
         { property: "og:title", content: title },
-        {
-          property: "og:description",
-          content: `Écoutez l'instrumentale « ${name} » et obtenez votre licence directement auprès du producteur.`,
-        },
+        { property: "og:description", content: description },
+        { property: "og:image", content: image },
+        { property: "og:image:alt", content: `Pochette de ${name} — DANY BEATS` },
+        { property: "og:url", content: url },
         { property: "og:type", content: "music.song" },
         { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: image },
       ],
+      links: [{ rel: "canonical", href: url }],
     };
   },
   component: BeatDetailPage,
@@ -70,6 +79,7 @@ export const Route = createFileRoute("/beats_/$slug")({
 function BeatDetailPage() {
   const { slug } = Route.useParams();
   const { autoplay } = Route.useSearch();
+  const { beat: initialBeat } = Route.useLoaderData();
   const { profile } = useAuth();
   const { data: settings } = useSettings();
   const { current, playing, finished, toggle, play, setQueue } = usePlayer();
@@ -80,6 +90,7 @@ function BeatDetailPage() {
     queryKey: ["beat", slug],
     staleTime: Infinity,
     gcTime: PUBLIC_CATALOGUE_CACHE_MAX_AGE,
+    initialData: initialBeat ?? undefined,
     queryFn: async (): Promise<Beat | null> => {
       const { data, error } = await supabase
         .from("beats")
@@ -96,10 +107,7 @@ function BeatDetailPage() {
   const isYoutube = beat?.media_source === "youtube";
   const usesYoutubePlayback = isYoutube && !beat?.preview_path;
   const playbackQueue = useQuery(publishedPlaybackQueueQuery);
-  const previewUrl = useSignedUrl(
-    "previews",
-    usesYoutubePlayback ? null : beat?.preview_path,
-  ).data;
+  const previewUrl = useSignedUrl("previews", usesYoutubePlayback ? null : beat?.preview_path).data;
 
   useEffect(() => {
     if (beat) void track("beat_view", { beatId: beat.id, once: true });
@@ -254,10 +262,7 @@ function BeatDetailPage() {
                     toggle();
                     return;
                   }
-                  play(
-                    playerTrackFromBeat(beat),
-                    playbackQueue.data?.map(playerTrackFromBeat),
-                  );
+                  play(playerTrackFromBeat(beat), playbackQueue.data?.map(playerTrackFromBeat));
                 }}
               >
                 {isPlaying ? <Pause /> : finished && isCurrent ? <RotateCcw /> : <Play />}
