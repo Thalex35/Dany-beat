@@ -67,6 +67,10 @@ export type Database = {
           title: string;
           updated_at: string;
           youtube_url: string | null;
+          youtube_video_id: string | null;
+          youtube_thumbnail_url: string | null;
+          youtube_channel_title: string | null;
+          youtube_published_at: string | null;
         };
         Insert: {
           bpm?: number | null;
@@ -91,6 +95,10 @@ export type Database = {
           title: string;
           updated_at?: string;
           youtube_url?: string | null;
+          youtube_video_id?: string | null;
+          youtube_thumbnail_url?: string | null;
+          youtube_channel_title?: string | null;
+          youtube_published_at?: string | null;
         };
         Update: {
           bpm?: number | null;
@@ -115,6 +123,10 @@ export type Database = {
           title?: string;
           updated_at?: string;
           youtube_url?: string | null;
+          youtube_video_id?: string | null;
+          youtube_thumbnail_url?: string | null;
+          youtube_channel_title?: string | null;
+          youtube_published_at?: string | null;
         };
         Relationships: [];
       };
@@ -298,6 +310,11 @@ export type Database = {
           producer_name: string;
           producer_photo_path: string | null;
           tiktok_url: string | null;
+          theme_accent: string;
+          theme_background: string;
+          theme_primary: string;
+          theme_secondary: string;
+          theme_text: string;
           updated_at: string;
           whatsapp_number: string;
           youtube_url: string | null;
@@ -313,6 +330,11 @@ export type Database = {
           producer_name?: string;
           producer_photo_path?: string | null;
           tiktok_url?: string | null;
+          theme_accent?: string;
+          theme_background?: string;
+          theme_primary?: string;
+          theme_secondary?: string;
+          theme_text?: string;
           updated_at?: string;
           whatsapp_number?: string;
           youtube_url?: string | null;
@@ -328,6 +350,11 @@ export type Database = {
           producer_name?: string;
           producer_photo_path?: string | null;
           tiktok_url?: string | null;
+          theme_accent?: string;
+          theme_background?: string;
+          theme_primary?: string;
+          theme_secondary?: string;
+          theme_text?: string;
           updated_at?: string;
           whatsapp_number?: string;
           youtube_url?: string | null;

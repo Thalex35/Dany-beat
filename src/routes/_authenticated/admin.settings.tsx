@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Globe2, ImagePlus, Link2, Save, Sparkles } from "lucide-react";
+import { Eye, EyeOff, Globe2, ImagePlus, Link2, RotateCcw, Save, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -9,31 +9,47 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { ErrorState, Skeleton } from "@/components/ui/states";
 import { supabase } from "@/integrations/supabase/client";
 import { fileExtension } from "@/lib/media";
-import { settingsQuery, type SiteSettings } from "@/lib/settings";
+import { DEFAULT_SITE_SETTINGS, settingsQuery, type SiteSettingsForm } from "@/lib/settings";
+import {
+  DEFAULT_SITE_THEME,
+  getSiteThemeVariables,
+  isHexColor,
+  isValidSiteTheme,
+  useSiteThemePreview,
+  type SiteTheme,
+} from "@/lib/site-theme";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   component: AdminSettings,
 });
 
-const empty: SiteSettings = {
-  producer_name: "",
-  producer_bio: "",
-  hero_eyebrow: "Catalogue indépendant",
-  hero_title: "Des instrumentales pour les artistes qui prennent leur disque au sérieux.",
-  hero_description: "",
-  producer_photo_path: null,
-  whatsapp_number: "",
-  contact_email: "",
-  instagram_url: "",
-  youtube_url: "",
-  tiktok_url: "",
-};
+const empty: SiteSettingsForm = DEFAULT_SITE_SETTINGS;
+
+const themeFields: { key: keyof SiteTheme; label: string }[] = [
+  { key: "theme_primary", label: "Couleur principale" },
+  { key: "theme_secondary", label: "Couleur secondaire" },
+  { key: "theme_accent", label: "Couleur d'accentuation" },
+  { key: "theme_background", label: "Couleur de fond" },
+  { key: "theme_text", label: "Couleur du texte" },
+];
 
 function AdminSettings() {
   const queryClient = useQueryClient();
   const settings = useQuery(settingsQuery);
-  const [form, setForm] = useState<SiteSettings>(empty);
+  const setThemePreview = useSiteThemePreview();
+  const [form, setForm] = useState<SiteSettingsForm>(empty);
   const [uploading, setUploading] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+
+  const theme: SiteTheme = {
+    theme_primary: form.theme_primary,
+    theme_secondary: form.theme_secondary,
+    theme_accent: form.theme_accent,
+    theme_background: form.theme_background,
+    theme_text: form.theme_text,
+  };
+
+  useEffect(() => () => setThemePreview(null), [setThemePreview]);
 
   useEffect(() => {
     if (settings.data) {
@@ -46,6 +62,11 @@ function AdminSettings() {
         instagram_url: settings.data.instagram_url ?? "",
         youtube_url: settings.data.youtube_url ?? "",
         tiktok_url: settings.data.tiktok_url ?? "",
+        theme_primary: settings.data.theme_primary ?? DEFAULT_SITE_THEME.theme_primary,
+        theme_secondary: settings.data.theme_secondary ?? DEFAULT_SITE_THEME.theme_secondary,
+        theme_accent: settings.data.theme_accent ?? DEFAULT_SITE_THEME.theme_accent,
+        theme_background: settings.data.theme_background ?? DEFAULT_SITE_THEME.theme_background,
+        theme_text: settings.data.theme_text ?? DEFAULT_SITE_THEME.theme_text,
       });
     }
   }, [settings.data]);
@@ -82,12 +103,20 @@ function AdminSettings() {
           instagram_url: form.instagram_url?.trim() || null,
           youtube_url: form.youtube_url?.trim() || null,
           tiktok_url: form.tiktok_url?.trim() || null,
+          theme_primary: form.theme_primary,
+          theme_secondary: form.theme_secondary,
+          theme_accent: form.theme_accent,
+          theme_background: form.theme_background,
+          theme_text: form.theme_text,
         })
         .eq("id", true);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      queryClient.setQueryData(settingsQuery.queryKey, form);
+      void queryClient.invalidateQueries({ queryKey: settingsQuery.queryKey });
+      setThemePreview(null);
+      setPreviewing(false);
       toast.success("Paramètres enregistrés");
     },
     onError: () => toast.error("Les paramètres n'ont pas pu être enregistrés."),
@@ -103,8 +132,14 @@ function AdminSettings() {
       />
     );
 
-  const set = (key: keyof SiteSettings) => (value: string) =>
+  const set = (key: keyof SiteSettingsForm) => (value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  const setThemeColor = (key: keyof SiteTheme, value: string) => {
+    const updatedTheme = { ...theme, [key]: value };
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (previewing && isValidSiteTheme(updatedTheme)) setThemePreview(updatedTheme);
+  };
 
   return (
     <form
@@ -265,9 +300,107 @@ function AdminSettings() {
           </Field>
         </div>
       </section>
-      <Button className="admin-save-button" type="submit" disabled={save.isPending}>
+
+      <section className="admin-settings-panel space-y-6">
+        <div className="admin-section-label">
+          <Sparkles />
+          <span>Apparence du site</span>
+        </div>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Choisissez les couleurs principales de Dany Beats. L'aperçu se met à jour au fur et à
+          mesure ; les autres visiteurs verront ces couleurs après l'enregistrement.
+        </p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {themeFields.map(({ key, label }) => (
+            <Field key={key} label={label} htmlFor={key}>
+              <div className="flex items-center gap-3">
+                <input
+                  aria-label={`Sélecteur ${label.toLowerCase()}`}
+                  className="h-11 w-14 cursor-pointer rounded-lg border border-border bg-transparent p-1"
+                  type="color"
+                  value={isHexColor(form[key]) ? form[key] : DEFAULT_SITE_THEME[key]}
+                  onChange={(event) => setThemeColor(key, event.target.value.toUpperCase())}
+                />
+                <Input
+                  id={key}
+                  value={form[key]}
+                  maxLength={7}
+                  placeholder="#8B5CF6"
+                  aria-invalid={!isHexColor(form[key])}
+                  onChange={(event) => setThemeColor(key, event.target.value.toUpperCase())}
+                />
+              </div>
+              {!isHexColor(form[key]) && (
+                <span className="mt-1 block text-xs text-destructive">
+                  Saisissez une couleur HEX valide, par exemple #8B5CF6.
+                </span>
+              )}
+            </Field>
+          ))}
+        </div>
+
+        <div
+          className="space-y-4 rounded-2xl border border-border p-5"
+          style={getSiteThemeVariables(theme)}
+        >
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+            Aperçu de la palette
+          </p>
+          <div className="rounded-xl bg-background p-5 text-foreground">
+            <p className="text-xs uppercase tracking-[0.16em] text-primary">Dany Beats</p>
+            <p className="mt-2 font-display text-xl font-semibold">Votre site, vos couleurs.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <span className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+                Bouton principal
+              </span>
+              <span className="rounded-lg bg-secondary px-4 py-2 text-sm text-secondary-foreground">
+                Élément secondaire
+              </span>
+              <span className="text-sm text-accent">Accentuation</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={previewing}
+            disabled={!previewing && !isValidSiteTheme(theme)}
+            onClick={() => {
+              const nextPreviewing = !previewing;
+              setPreviewing(nextPreviewing);
+              setThemePreview(nextPreviewing ? theme : null);
+            }}
+          >
+            {previewing ? <EyeOff /> : <Eye />}
+            {previewing ? "Fermer l'aperçu" : "Aperçu des changements"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setForm((previous) => ({ ...previous, ...DEFAULT_SITE_THEME }));
+              if (previewing) setThemePreview(DEFAULT_SITE_THEME);
+            }}
+          >
+            <RotateCcw />
+            Réinitialiser les couleurs
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          La réinitialisation remet la palette par défaut dans le formulaire. Enregistrez pour
+          l'appliquer à tous les visiteurs.
+        </p>
+      </section>
+
+      <Button
+        className="admin-save-button"
+        type="submit"
+        disabled={save.isPending || !isValidSiteTheme(theme)}
+      >
         <Save />
-        {save.isPending ? "Enregistrement…" : "Enregistrer les paramètres"}
+        {save.isPending ? "Enregistrement…" : "Enregistrer les modifications"}
       </Button>
     </form>
   );

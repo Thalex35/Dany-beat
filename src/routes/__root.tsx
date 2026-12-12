@@ -20,6 +20,8 @@ import { PwaSplashScreen } from "../components/site/PwaSplashScreen";
 import { Toaster } from "../components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { useRealtimeSync } from "../lib/realtime";
+import { SiteThemeProvider, DEFAULT_SITE_THEME, type SiteTheme } from "../lib/site-theme";
+import { settingsQuery, type SiteSettingsData } from "../lib/settings";
 import {
   PUBLIC_CATALOGUE_CACHE_MAX_AGE,
   publicCatalogueRevisionQuery,
@@ -87,7 +89,15 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  loader: async ({ context }) => {
+    try {
+      return await context.queryClient.ensureQueryData(settingsQuery);
+    } catch (error) {
+      console.error("[Site theme] Impossible de charger les paramètres.", error);
+      return null;
+    }
+  },
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       {
@@ -95,7 +105,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
       },
-      { name: "theme-color", content: "#101010" },
+      {
+        name: "theme-color",
+        content: loaderData?.theme_background ?? DEFAULT_SITE_THEME.theme_background,
+      },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Dany Beats" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -161,6 +174,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const initialSettings = Route.useLoaderData();
   useRealtimeSync(queryClient);
   const persister = useMemo(() => {
     if (typeof window === "undefined") return null;
@@ -174,7 +188,7 @@ function RootComponent() {
       return null;
     }
   }, []);
-  const content = <RootContent />;
+  const content = <RootContent initialSettings={initialSettings} />;
 
   return persister ? (
     <PersistQueryClientProvider
@@ -193,19 +207,32 @@ function RootComponent() {
   );
 }
 
-function RootContent() {
+function RootContent({ initialSettings }: { initialSettings: SiteSettingsData | null }) {
   useQuery({ ...publicCatalogueRevisionQuery, enabled: typeof window !== "undefined" });
+  const settings = useQuery({
+    ...settingsQuery,
+    initialData: initialSettings ?? undefined,
+  });
+  const theme: SiteTheme = {
+    theme_primary: settings.data?.theme_primary ?? DEFAULT_SITE_THEME.theme_primary,
+    theme_secondary: settings.data?.theme_secondary ?? DEFAULT_SITE_THEME.theme_secondary,
+    theme_accent: settings.data?.theme_accent ?? DEFAULT_SITE_THEME.theme_accent,
+    theme_background: settings.data?.theme_background ?? DEFAULT_SITE_THEME.theme_background,
+    theme_text: settings.data?.theme_text ?? DEFAULT_SITE_THEME.theme_text,
+  };
 
   return (
-    <AuthProvider>
-      <PlayerProvider>
-        <PwaSplashScreen />
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-        <PlayerBar />
-        <Toaster position="top-center" />
-        <PwaInstallPrompt />
-      </PlayerProvider>
-    </AuthProvider>
+    <SiteThemeProvider theme={theme}>
+      <AuthProvider>
+        <PlayerProvider>
+          <PwaSplashScreen />
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+          <PlayerBar />
+          <Toaster position="top-center" />
+          <PwaInstallPrompt />
+        </PlayerProvider>
+      </AuthProvider>
+    </SiteThemeProvider>
   );
 }
