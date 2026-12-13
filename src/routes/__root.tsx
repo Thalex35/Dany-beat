@@ -20,8 +20,8 @@ import { PwaSplashScreen } from "../components/site/PwaSplashScreen";
 import { Toaster } from "../components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { useRealtimeSync } from "../lib/realtime";
-import { SiteThemeProvider, DEFAULT_SITE_THEME, type SiteTheme } from "../lib/site-theme";
-import { settingsQuery, type SiteSettingsData } from "../lib/settings";
+import { SiteThemeProvider, DEFAULT_SITE_THEME } from "../lib/site-theme";
+import { useSettings } from "../lib/settings";
 import {
   PUBLIC_CATALOGUE_CACHE_MAX_AGE,
   publicCatalogueRevisionQuery,
@@ -89,15 +89,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: async ({ context }) => {
-    try {
-      return await context.queryClient.ensureQueryData(settingsQuery);
-    } catch (error) {
-      console.error("[Site theme] Impossible de charger les paramètres.", error);
-      return null;
-    }
-  },
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
       { charSet: "utf-8" },
       {
@@ -105,10 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
       },
-      {
-        name: "theme-color",
-        content: loaderData?.theme_background ?? DEFAULT_SITE_THEME.theme_background,
-      },
+      { name: "theme-color", content: "#101010" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Dany Beats" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -174,7 +163,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const initialSettings = Route.useLoaderData();
   useRealtimeSync(queryClient);
   const persister = useMemo(() => {
     if (typeof window === "undefined") return null;
@@ -188,7 +176,7 @@ function RootComponent() {
       return null;
     }
   }, []);
-  const content = <RootContent initialSettings={initialSettings} />;
+  const content = <RootContent />;
 
   return persister ? (
     <PersistQueryClientProvider
@@ -207,19 +195,48 @@ function RootComponent() {
   );
 }
 
-function RootContent({ initialSettings }: { initialSettings: SiteSettingsData | null }) {
+function RootContent() {
   useQuery({ ...publicCatalogueRevisionQuery, enabled: typeof window !== "undefined" });
-  const settings = useQuery({
-    ...settingsQuery,
-    initialData: initialSettings ?? undefined,
-  });
-  const theme: SiteTheme = {
-    theme_primary: settings.data?.theme_primary ?? DEFAULT_SITE_THEME.theme_primary,
-    theme_secondary: settings.data?.theme_secondary ?? DEFAULT_SITE_THEME.theme_secondary,
-    theme_accent: settings.data?.theme_accent ?? DEFAULT_SITE_THEME.theme_accent,
-    theme_background: settings.data?.theme_background ?? DEFAULT_SITE_THEME.theme_background,
-    theme_text: settings.data?.theme_text ?? DEFAULT_SITE_THEME.theme_text,
-  };
+  const { data: settings } = useSettings();
+  const theme = settings
+    ? {
+        primary_color: settings.primary_color ?? DEFAULT_SITE_THEME.primary_color,
+        secondary_color: settings.secondary_color ?? DEFAULT_SITE_THEME.secondary_color,
+        button_color: settings.button_color ?? DEFAULT_SITE_THEME.button_color,
+        text_color: settings.text_color ?? DEFAULT_SITE_THEME.text_color,
+        background_color: settings.background_color ?? DEFAULT_SITE_THEME.background_color,
+        card_color: settings.card_color ?? DEFAULT_SITE_THEME.card_color,
+        border_color: settings.border_color ?? DEFAULT_SITE_THEME.border_color,
+        menu_color: settings.menu_color ?? DEFAULT_SITE_THEME.menu_color,
+        player_color: settings.player_color ?? DEFAULT_SITE_THEME.player_color,
+        footer_color: settings.footer_color ?? DEFAULT_SITE_THEME.footer_color,
+        font_family: settings.font_family ?? DEFAULT_SITE_THEME.font_family,
+        text_scale: settings.text_scale ?? DEFAULT_SITE_THEME.text_scale,
+        button_style: settings.button_style ?? DEFAULT_SITE_THEME.button_style,
+        border_radius: settings.border_radius ?? DEFAULT_SITE_THEME.border_radius,
+      }
+    : DEFAULT_SITE_THEME;
+
+  useEffect(() => {
+    if (!settings) return;
+    const brandName =
+      settings.site_name || settings.company_name || settings.producer_name || "Dany Beats";
+    const description = settings.site_description || settings.hero_description || "";
+    document.title = `${brandName} — ${settings.tagline || "Musique originale"}`;
+    const setMeta = (selector: string, attribute: "content" | "href", value: string) => {
+      const element = document.querySelector(selector);
+      if (element) element.setAttribute(attribute, value);
+    };
+    setMeta('meta[name="description"]', "content", description);
+    setMeta('meta[name="author"]', "content", brandName);
+    setMeta(
+      'meta[property="og:title"]',
+      "content",
+      `${brandName} — ${settings.tagline || "Musique originale"}`,
+    );
+    setMeta('meta[property="og:description"]', "content", description);
+    setMeta('meta[name="apple-mobile-web-app-title"]', "content", brandName);
+  }, [settings]);
 
   return (
     <SiteThemeProvider theme={theme}>

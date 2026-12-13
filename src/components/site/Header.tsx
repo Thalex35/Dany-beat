@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { useCartIds } from "@/lib/realtime";
 import { useSettings } from "@/lib/settings";
 import danyLogo from "@/assets/danyLogo.png";
+import { useSignedUrl } from "@/lib/media";
 
 const links = [
   { to: "/", label: "Accueil" },
@@ -21,6 +22,8 @@ export function Header() {
   const { data: settings } = useSettings();
   const { data: cartIds } = useCartIds();
   const cartCount = cartIds?.length ?? 0;
+  const { data: logoUrl } = useSignedUrl("site-assets", settings?.logo_path);
+  const brandName = settings?.site_name || settings?.producer_name || "Dany Beats";
 
   return (
     <header className="site-header sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
@@ -28,11 +31,11 @@ export function Header() {
         <Link
           to="/"
           className="site-brand inline-flex items-center"
-          aria-label={`${settings?.producer_name ?? "Dany Beats"} — Accueil`}
+          aria-label={`${brandName} — Accueil`}
         >
           <img
-            src={danyLogo}
-            alt={settings?.producer_name ?? "Dany Beats"}
+            src={logoUrl || danyLogo}
+            alt={brandName}
             className="size-16 object-contain"
             width={64}
             height={64}
@@ -108,7 +111,9 @@ export function Header() {
                 to={l.to}
                 onClick={() => setOpen(false)}
                 className="site-mobile-link rounded-xl px-3 py-2.5 text-sm text-muted-foreground"
-                activeProps={{ className: "site-mobile-link is-active rounded-xl px-3 py-2.5 text-sm" }}
+                activeProps={{
+                  className: "site-mobile-link is-active rounded-xl px-3 py-2.5 text-sm",
+                }}
                 activeOptions={{ exact: l.to === "/" }}
               >
                 {l.label}
@@ -119,7 +124,9 @@ export function Header() {
                 to="/admin"
                 onClick={() => setOpen(false)}
                 className="site-mobile-link rounded-xl px-3 py-2.5 text-sm text-muted-foreground"
-                activeProps={{ className: "site-mobile-link is-active rounded-xl px-3 py-2.5 text-sm" }}
+                activeProps={{
+                  className: "site-mobile-link is-active rounded-xl px-3 py-2.5 text-sm",
+                }}
               >
                 Administration
               </Link>
@@ -131,7 +138,10 @@ export function Header() {
                   hash="favorites"
                   onClick={() => setOpen(false)}
                   className="site-mobile-link flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-muted-foreground"
-                  activeProps={{ className: "site-mobile-link is-active flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm" }}
+                  activeProps={{
+                    className:
+                      "site-mobile-link is-active flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm",
+                  }}
                 >
                   <Heart className="size-4" aria-hidden="true" />
                   Favoris
@@ -140,7 +150,9 @@ export function Header() {
                   to="/profile"
                   onClick={() => setOpen(false)}
                   className="site-mobile-link rounded-xl px-3 py-2.5 text-sm text-muted-foreground"
-                  activeProps={{ className: "site-mobile-link is-active rounded-xl px-3 py-2.5 text-sm" }}
+                  activeProps={{
+                    className: "site-mobile-link is-active rounded-xl px-3 py-2.5 text-sm",
+                  }}
                 >
                   Mon compte
                 </Link>
@@ -149,7 +161,10 @@ export function Header() {
                   hash="cart"
                   onClick={() => setOpen(false)}
                   className="site-mobile-link flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-muted-foreground"
-                  activeProps={{ className: "site-mobile-link is-active flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm" }}
+                  activeProps={{
+                    className:
+                      "site-mobile-link is-active flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm",
+                  }}
                 >
                   <ShoppingCart className="size-4" aria-hidden="true" />
                   Panier

@@ -30,11 +30,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--surface-2);
-  --color-secondary-foreground: var(--theme-secondary-foreground);
+  --color-secondary-foreground: var(--foreground);
   --color-muted: var(--surface-2);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--theme-accent);
-  --color-accent-foreground: var(--theme-accent-foreground);
+  --color-accent: var(--primary);
+  --color-accent-foreground: var(--primary-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -52,39 +52,44 @@
 :root {
   color-scheme: dark;
   --radius: 0.875rem;
-  --font-display-family: "Space Grotesk", system-ui, sans-serif;
+  --font-display-family: var(--theme-font, "Space Grotesk"), system-ui, sans-serif;
   --font-body-family: "Inter", system-ui, sans-serif;
 
-  --theme-primary: #f2a65a;
-  --theme-primary-foreground: #111113;
-  --theme-secondary: #454148;
-  --theme-secondary-foreground: #f8f8f8;
-  --theme-accent: #0f6b52;
-  --theme-accent-foreground: #f8f8f8;
-  --theme-background: #111113;
-  --theme-text: #f8f8f8;
+  --theme-primary: oklch(0.705 0.187 47.6);
+  --theme-primary-foreground: oklch(0.145 0.004 285.8);
+  --theme-secondary: oklch(0.274 0.006 286);
+  --theme-button: var(--theme-primary);
+  --theme-button-foreground: var(--theme-primary-foreground);
+  --theme-button-foreground: var(--theme-primary-foreground);
+  --theme-text: oklch(0.985 0 0);
+  --theme-background: oklch(0.145 0.004 285.8);
+  --theme-card: oklch(0.21 0.006 285.9);
+  --theme-border: oklch(0.985 0 0 / 10%);
+  --theme-menu: var(--theme-background);
+  --theme-player: var(--theme-card);
+  --theme-footer: var(--theme-background);
+  --theme-font: "Space Grotesk";
+  --theme-text-scale: 1;
   --background: var(--theme-background);
   --foreground: var(--theme-text);
-  --surface: color-mix(in oklab, var(--theme-secondary) 42%, var(--theme-background));
+  --surface: var(--theme-card);
   --surface-2: var(--theme-secondary);
-  --muted-foreground: oklch(0.705 0.015 286);
-  --primary: var(--theme-primary);
-  --primary-foreground: var(--theme-primary-foreground);
-  --accent: var(--theme-accent);
-  --accent-foreground: var(--theme-accent-foreground);
+  --muted-foreground: color-mix(in oklab, var(--theme-text) 72%, transparent);
+  --primary: var(--theme-button);
+  --primary-foreground: var(--theme-button-foreground);
   --destructive: oklch(0.62 0.21 25.5);
   --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.75 0.16 155);
   --whatsapp: oklch(0.75 0.19 149);
   --whatsapp-foreground: oklch(0.145 0.004 285.8);
-  --border: oklch(0.985 0 0 / 10%);
-  --input: oklch(0.985 0 0 / 14%);
-  --ring: var(--theme-primary);
+  --border: var(--theme-border);
+  --input: color-mix(in oklab, var(--theme-border) 85%, transparent);
+  --ring: oklch(0.705 0.187 47.6);
   --chart-2: oklch(0.75 0.16 155);
   --chart-3: oklch(0.7 0.12 240);
   --chart-4: oklch(0.8 0.14 90);
-  --contour-cyan: var(--theme-accent);
-  --contour-mint: var(--theme-accent);
+  --contour-cyan: #0f6b52;
+  --contour-mint: #0f6b52;
 }
 
 @layer base {
@@ -100,6 +105,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-body-family);
+    font-size: calc(16px * var(--theme-text-scale, 1));
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
@@ -156,7 +162,7 @@
       linear-gradient(
         180deg,
         color-mix(in oklab, var(--surface) 68%, transparent),
-        var(--background)
+        var(--theme-footer)
       );
   }
 

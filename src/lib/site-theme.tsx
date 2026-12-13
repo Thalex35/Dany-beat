@@ -1,101 +1,91 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from "react";
 
 export type SiteTheme = {
-  theme_primary: string;
-  theme_secondary: string;
-  theme_accent: string;
-  theme_background: string;
-  theme_text: string;
+  primary_color: string;
+  secondary_color: string;
+  button_color: string;
+  text_color: string;
+  background_color: string;
+  card_color: string;
+  border_color: string;
+  menu_color: string;
+  player_color: string;
+  footer_color: string;
+  font_family: string;
+  text_scale: string;
+  button_style: string;
+  border_radius: string;
 };
 
 export const DEFAULT_SITE_THEME: SiteTheme = {
-  theme_primary: "#F2A65A",
-  theme_secondary: "#454148",
-  theme_accent: "#0F6B52",
-  theme_background: "#111113",
-  theme_text: "#F8F8F8",
+  primary_color: "#F2A65A",
+  secondary_color: "#454148",
+  button_color: "#F2A65A",
+  text_color: "#F8F8F8",
+  background_color: "#111113",
+  card_color: "#211F24",
+  border_color: "#454148",
+  menu_color: "#111113",
+  player_color: "#211F24",
+  footer_color: "#111113",
+  font_family: "Space Grotesk",
+  text_scale: "1",
+  button_style: "pill",
+  border_radius: "14",
 };
 
-type ThemeVariables = CSSProperties & {
-  [key: `--${string}`]: string;
-};
-
-const ThemePreviewContext = createContext<((theme: SiteTheme | null) => void) | null>(null);
+type ThemeVariables = CSSProperties & { [key: `--${string}`]: string };
 
 export function isHexColor(value: string): boolean {
   return /^#[\da-fA-F]{6}$/.test(value);
 }
 
-export function isValidSiteTheme(theme: SiteTheme): boolean {
-  return Object.values(theme).every(isHexColor);
-}
-
-function getContrastColor(hex: string): string {
+function contrastColor(hex: string): string {
   if (!isHexColor(hex)) return "#111113";
-
-  const linearize = (value: number) =>
-    value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  const red = linearize(Number.parseInt(hex.slice(1, 3), 16) / 255);
-  const green = linearize(Number.parseInt(hex.slice(3, 5), 16) / 255);
-  const blue = linearize(Number.parseInt(hex.slice(5, 7), 16) / 255);
+  const linearize = (channel: number) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const red = linearize(Number.parseInt(hex.slice(1, 3), 16));
+  const green = linearize(Number.parseInt(hex.slice(3, 5), 16));
+  const blue = linearize(Number.parseInt(hex.slice(5, 7), 16));
   const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-
   return luminance > 0.179 ? "#111113" : "#F8F8F8";
 }
 
-export function getSiteThemeVariables(theme: SiteTheme): ThemeVariables {
+export function getThemeVariables(theme: SiteTheme): ThemeVariables {
+  const radius = Math.max(0, Math.min(32, Number(theme.border_radius) || 14));
   return {
-    "--theme-primary": theme.theme_primary,
-    "--theme-primary-foreground": getContrastColor(theme.theme_primary),
-    "--theme-secondary": theme.theme_secondary,
-    "--theme-secondary-foreground": getContrastColor(theme.theme_secondary),
-    "--theme-accent": theme.theme_accent,
-    "--theme-accent-foreground": getContrastColor(theme.theme_accent),
-    "--theme-background": theme.theme_background,
-    "--theme-text": theme.theme_text,
+    "--theme-primary": theme.primary_color,
+    "--theme-primary-foreground": contrastColor(theme.primary_color),
+    "--theme-secondary": theme.secondary_color,
+    "--theme-button": theme.button_color,
+    "--theme-button-foreground": contrastColor(theme.button_color),
+    "--theme-text": theme.text_color,
+    "--theme-background": theme.background_color,
+    "--theme-card": theme.card_color,
+    "--theme-border": theme.border_color,
+    "--theme-menu": theme.menu_color,
+    "--theme-player": theme.player_color,
+    "--theme-footer": theme.footer_color,
+    "--theme-font": theme.font_family,
+    "--theme-text-scale": theme.text_scale,
+    "--radius": `${radius}px`,
   };
 }
 
-function getSiteThemeCss(theme: SiteTheme): string {
-  const variables = getSiteThemeVariables(theme);
-  const declarations = Object.entries(variables)
-    .map(([name, value]) => `${name}:${value}`)
-    .join(";");
-
-  return `:root{${declarations}}`;
-}
+const ThemeContext = createContext<(theme: SiteTheme | null) => void>(() => {});
 
 export function SiteThemeProvider({ theme, children }: { theme: SiteTheme; children: ReactNode }) {
-  const [previewTheme, setPreviewTheme] = useState<SiteTheme | null>(null);
-  const setThemePreview = useCallback((nextTheme: SiteTheme | null) => {
-    setPreviewTheme(nextTheme);
-  }, []);
-  const currentTheme = previewTheme ?? theme;
-
   useEffect(() => {
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", currentTheme.theme_background);
-  }, [currentTheme.theme_background]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.menu_color);
+  }, [theme.menu_color]);
 
   return (
-    <ThemePreviewContext.Provider value={setThemePreview}>
-      <style>{getSiteThemeCss(currentTheme)}</style>
-      <div className="site-theme-root min-h-screen bg-background text-foreground">{children}</div>
-    </ThemePreviewContext.Provider>
+    <ThemeContext.Provider value={() => {}}>
+      <div className="site-theme-root min-h-screen" style={getThemeVariables(theme)}>
+        {children}
+      </div>
+    </ThemeContext.Provider>
   );
-}
-
-export function useSiteThemePreview() {
-  const setThemePreview = useContext(ThemePreviewContext);
-  if (!setThemePreview) throw new Error("SiteThemeProvider is required for theme previews.");
-  return setThemePreview;
 }

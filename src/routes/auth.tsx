@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth";
 import { safeAuthRedirect } from "@/lib/validation";
+import { useSettings } from "@/lib/settings";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
@@ -33,6 +34,9 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
+  const { data: settings } = useSettings();
+  const brandName =
+    settings?.site_name || settings?.company_name || settings?.producer_name || "Dany Beats";
   const { redirect } = Route.useSearch();
   const navigate = useNavigate();
   const { user, loading, isAdmin, roleLoading } = useAuth();
@@ -111,7 +115,7 @@ function AuthPage() {
           to="/"
           className="font-display block text-center text-xl font-semibold tracking-tighter uppercase"
         >
-          Dany Beats
+          {brandName}
         </Link>
 
         {emailSent ? (

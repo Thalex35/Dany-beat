@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 import danyLogo from "@/assets/danyLogo.png";
+import { useSettings } from "@/lib/settings";
+import { useSignedUrl } from "@/lib/media";
 
 function isInstalledMobileApp() {
   const standaloneNavigator = navigator as Navigator & { standalone?: boolean };
@@ -15,6 +17,9 @@ function isInstalledMobileApp() {
 export function PwaSplashScreen() {
   const [visible, setVisible] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const { data: settings } = useSettings();
+  const { data: logoUrl } = useSignedUrl("site-assets", settings?.logo_path);
+  const brandName = settings?.site_name || settings?.producer_name || "Dany Beats";
 
   useEffect(() => {
     if (!isInstalledMobileApp() || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -30,7 +35,7 @@ export function PwaSplashScreen() {
     <div
       className={`pwa-splash${exiting ? " pwa-splash--exiting" : ""}`}
       role="status"
-      aria-label="DANY BEATS se prépare"
+      aria-label={`${brandName} se prépare`}
       onTransitionEnd={(event) => {
         if (event.target === event.currentTarget && event.propertyName === "opacity") {
           setVisible(false);
@@ -44,9 +49,9 @@ export function PwaSplashScreen() {
           <span className="pwa-splash__particle pwa-splash__particle--two" />
           <span className="pwa-splash__particle pwa-splash__particle--three" />
           <span className="pwa-splash__particle pwa-splash__particle--four" />
-          <img className="pwa-splash__logo" src={danyLogo} alt="" />
+          <img className="pwa-splash__logo" src={logoUrl || danyLogo} alt="" />
         </div>
-        <p className="pwa-splash__name">DANY BEATS</p>
+        <p className="pwa-splash__name">{brandName}</p>
         <div className="pwa-splash__progress" aria-hidden="true">
           <span
             onAnimationEnd={(event) => {
