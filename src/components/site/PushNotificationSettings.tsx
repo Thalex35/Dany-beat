@@ -14,10 +14,10 @@ export function PushNotificationSettings() {
       return;
     }
     const result = await push.enable();
-    if (result.enabled) toast.success("Les notifications DANNY BEATS sont activées.");
+    if (result.enabled) toast.success("Les notifications DANY BEATS sont activées.");
     else if (result.permission === "denied") {
       toast.error(
-        "Autorisez les notifications DANNY BEATS dans les paramètres de votre navigateur.",
+        "Autorisez les notifications DANY BEATS dans les paramètres de votre navigateur.",
       );
     }
   };

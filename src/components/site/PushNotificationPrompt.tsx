@@ -85,7 +85,7 @@ export function PushNotificationPrompt() {
             <Bell className="size-7" aria-hidden="true" />
           </div>
           <DialogTitle className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">
-            Restez connecté à <span className="text-primary">DANNY BEATS !</span>
+            Restez connecté à <span className="text-primary">DANY BEATS !</span>
           </DialogTitle>
           <DialogDescription className="max-w-sm text-sm leading-relaxed">
             Recevez une notification lorsqu&apos;un nouveau beat est publié, lorsque quelqu&apos;un
@@ -97,7 +97,7 @@ export function PushNotificationPrompt() {
           <p className="rounded-xl border border-border bg-surface-2/60 p-4 text-sm leading-relaxed text-muted-foreground">
             Les notifications sont bloquées dans votre navigateur. Pour les activer, ouvrez les
             paramètres du site dans votre navigateur ou les réglages de notifications de votre
-            appareil, puis autorisez DANNY BEATS. Vous pourrez ensuite les activer depuis votre
+            appareil, puis autorisez DANY BEATS. Vous pourrez ensuite les activer depuis votre
             profil.
           </p>
         ) : null}

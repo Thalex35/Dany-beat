@@ -54,11 +54,11 @@ self.addEventListener("push", (event) => {
   const body =
     payload && typeof payload === "object" && typeof payload.body === "string"
       ? payload.body
-      : "Découvrez les nouveautés DANNY BEATS.";
+      : "Découvrez les nouveautés DANY BEATS.";
   const title =
     payload && typeof payload === "object" && typeof payload.title === "string"
       ? payload.title
-      : "DANNY BEATS";
+      : "DANY BEATS";
   const rawUrl =
     payload && typeof payload === "object" && typeof payload.url === "string" ? payload.url : "/";
   const parsedUrl = new URL(rawUrl, self.location.origin);
