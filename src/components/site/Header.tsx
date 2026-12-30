@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Heart, Menu, ShoppingCart, X } from "lucide-react";
+import { Download, Heart, Menu, ShoppingCart, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,10 @@ const links = [
   { to: "/about", label: "À propos" },
   { to: "/contact", label: "Contact" },
 ] as const;
+
+function openInstallPrompt() {
+  window.dispatchEvent(new Event("dany-beats:open-install-prompt"));
+}
 
 export function Header() {
   const [open, setOpen] = useState(false);
@@ -57,6 +61,10 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
+          <Button variant="ghost" size="sm" onClick={openInstallPrompt}>
+            <Download />
+            Installer
+          </Button>
           {isAdmin ? (
             <Button asChild variant="ghost" size="sm">
               <Link to="/admin">Administration</Link>
@@ -105,6 +113,17 @@ export function Header() {
       {open ? (
         <div className="border-t border-border bg-background px-5 py-4 md:hidden">
           <nav aria-label="Navigation mobile" className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                openInstallPrompt();
+              }}
+              className="site-mobile-link flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-primary"
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Installer DANY BEATS
+            </button>
             {links.map((l) => (
               <Link
                 key={l.to}

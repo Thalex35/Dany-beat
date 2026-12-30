@@ -119,7 +119,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
     ? current.mediaSource === "youtube"
       ? "pb-[24rem] lg:pb-[22rem]"
       : "pb-36 lg:pb-28"
-    : "pb-10";
+    : "";
   return (
     <div className={`flex min-h-screen flex-col ${bottomPadding}`}>
       <Header />

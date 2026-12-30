@@ -15,7 +15,8 @@ Online payments are not enabled. Purchase inquiries are handled through WhatsApp
 - Admin tools for beats, users, comments, and site settings.
 - Engagement analytics for catalogue views, playback, and user interactions.
 - Supabase Row Level Security and migrations for application data.
-- Installable Progressive Web App with a responsive installation prompt.
+- Installable Progressive Web App with a centered installation dialog, a seven-day reminder
+  after dismissal, and a persistent install action in the site menu.
 - Media Session controls for supported audio players and browsers.
 
 ### PWA and background playback
@@ -23,6 +24,8 @@ Online payments are not enabled. Purchase inquiries are handled through WhatsApp
 The web app manifest and install icons are in `public/manifest.json` and `public/icons/`.
 `public/sw.js` caches same-origin static assets only; Supabase APIs and signed audio files
 remain network requests. Installation requires HTTPS in production (or `localhost`).
+On iPhone and iPad, the dialog explains how to add the site from Safari's Share menu; browsers
+without a native install prompt receive manual installation guidance.
 
 The shared player publishes track metadata and playback, seek, and queue actions through the
 Media Session API where the browser supports them. Browser and operating-system policies still
