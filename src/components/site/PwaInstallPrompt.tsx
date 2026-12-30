@@ -10,7 +10,13 @@ import {
 } from "@/components/ui/dialog";
 import danyLogo from "@/assets/danyLogo.png";
 import { useSignedUrl } from "@/lib/media";
-import { isPwaInstalled, markPwaInstalled, OPEN_INSTALL_EVENT } from "@/lib/pwa-install";
+import {
+  hasInstalledRelatedPwa,
+  isPwaInstalled,
+  markPwaInstalled,
+  OPEN_INSTALL_EVENT,
+  PWA_INSTALLED_KEY,
+} from "@/lib/pwa-install";
 import { useSettings } from "@/lib/settings";
 
 type InstallChoice = {
@@ -102,6 +108,7 @@ export function PwaInstallPrompt() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     if ("serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
         console.error("Impossible d'enregistrer le service worker PWA.", error);
@@ -119,6 +126,13 @@ export function PwaInstallPrompt() {
     };
     const onAppInstalled = () => {
       markPwaInstalled();
+      setInstalled(true);
+      setVisible(false);
+      setHelpVisible(false);
+      deferredPrompt.current = null;
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== PWA_INSTALLED_KEY || event.newValue !== "true") return;
       setInstalled(true);
       setVisible(false);
       setHelpVisible(false);
@@ -144,23 +158,43 @@ export function PwaInstallPrompt() {
     setInstalled(alreadyInstalled);
     if (alreadyInstalled) {
       markPwaInstalled();
+    } else {
+      void hasInstalledRelatedPwa().then((relatedInstalled) => {
+        if (!active || !relatedInstalled) return;
+        markPwaInstalled();
+        setInstalled(true);
+        setVisible(false);
+      });
     }
 
     const showTimer = alreadyInstalled
       ? undefined
       : window.setTimeout(() => {
-          if (!isPwaInstalled() && !wasDismissedRecently()) setVisible(true);
+          if (isPwaInstalled() || wasDismissedRecently()) return;
+          void hasInstalledRelatedPwa().then((relatedInstalled) => {
+            if (!active) return;
+            if (relatedInstalled) {
+              markPwaInstalled();
+              setInstalled(true);
+              setVisible(false);
+            } else if (!isPwaInstalled() && !wasDismissedRecently()) {
+              setVisible(true);
+            }
+          });
         }, 3000);
 
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
     window.addEventListener(OPEN_INSTALL_EVENT, onOpenInstall);
+    window.addEventListener("storage", onStorage);
 
     return () => {
+      active = false;
       if (showTimer !== undefined) window.clearTimeout(showTimer);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
       window.removeEventListener(OPEN_INSTALL_EVENT, onOpenInstall);
+      window.removeEventListener("storage", onStorage);
     };
   }, [requestInstallation]);
 

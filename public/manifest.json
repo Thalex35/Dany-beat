@@ -6,6 +6,13 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/manifest.json",
+      "id": "https://dany-beat.vercel.app/"
+    }
+  ],
   "orientation": "any",
   "background_color": "#101010",
   "theme_color": "#101010",

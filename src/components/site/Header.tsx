@@ -8,7 +8,14 @@ import { useCartIds } from "@/lib/realtime";
 import { useSettings } from "@/lib/settings";
 import danyLogo from "@/assets/danyLogo.png";
 import { useSignedUrl } from "@/lib/media";
-import { INSTALL_STATE_EVENT, isPwaInstalled, OPEN_INSTALL_EVENT } from "@/lib/pwa-install";
+import {
+  hasInstalledRelatedPwa,
+  INSTALL_STATE_EVENT,
+  isPwaInstalled,
+  markPwaInstalled,
+  OPEN_INSTALL_EVENT,
+  PWA_INSTALLED_KEY,
+} from "@/lib/pwa-install";
 
 const links = [
   { to: "/", label: "Accueil" },
@@ -32,13 +39,31 @@ export function Header() {
   const brandName = settings?.site_name || settings?.producer_name || "Dany Beats";
 
   useEffect(() => {
+    let active = true;
     const onInstallStateChange = (event: Event) => {
       setInstalled((event as CustomEvent<boolean>).detail);
     };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === PWA_INSTALLED_KEY && event.newValue === "true") setInstalled(true);
+    };
 
     window.addEventListener(INSTALL_STATE_EVENT, onInstallStateChange);
-    setInstalled(isPwaInstalled());
-    return () => window.removeEventListener(INSTALL_STATE_EVENT, onInstallStateChange);
+    window.addEventListener("storage", onStorage);
+    if (isPwaInstalled()) {
+      setInstalled(true);
+    } else {
+      void hasInstalledRelatedPwa().then((alreadyInstalled) => {
+        if (!active) return;
+        if (alreadyInstalled) markPwaInstalled();
+        else setInstalled(false);
+      });
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener(INSTALL_STATE_EVENT, onInstallStateChange);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   return (
