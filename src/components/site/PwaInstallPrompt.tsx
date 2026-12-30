@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Download, Share } from "lucide-react";
 
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import danyLogo from "@/assets/danyLogo.png";
 import { useSignedUrl } from "@/lib/media";
+import { isPwaInstalled, markPwaInstalled, OPEN_INSTALL_EVENT } from "@/lib/pwa-install";
 import { useSettings } from "@/lib/settings";
 
 type InstallChoice = {
@@ -23,71 +24,31 @@ type InstallPromptEvent = Event & {
 };
 
 const DISMISSED_AT_KEY = "dany-beats-install-dismissed-at";
-const INSTALLED_KEY = "dany-beats-installed";
-const SESSION_DISMISSED_KEY = "dany-beats-install-dismissed-this-session";
 const DISMISS_DURATION = 7 * 24 * 60 * 60 * 1000;
-const OPEN_INSTALL_EVENT = "dany-beats:open-install-prompt";
-let dismissedInMemory = false;
+let dismissedUntil = 0;
 
 function wasDismissedRecently() {
-  if (dismissedInMemory) return true;
+  if (dismissedUntil > Date.now()) return true;
+  try {
+    const storedValue = Number(localStorage.getItem(DISMISSED_AT_KEY));
+    if (!Number.isFinite(storedValue) || storedValue <= 0) return false;
+    if (storedValue > Date.now()) return true;
 
-  try {
-    if (sessionStorage.getItem(SESSION_DISMISSED_KEY) === "true") return true;
-  } catch {
-    console.error("Impossible de vérifier le rappel d'installation pour cette session.");
-  }
-  try {
-    const dismissedAt = Number(localStorage.getItem(DISMISSED_AT_KEY));
-    return (
-      Number.isFinite(dismissedAt) &&
-      dismissedAt > 0 &&
-      dismissedAt <= Date.now() &&
-      Date.now() - dismissedAt < DISMISS_DURATION
-    );
+    // Older versions stored the dismissal timestamp rather than its expiry.
+    return Date.now() - storedValue < DISMISS_DURATION;
   } catch {
     console.error("Impossible de vérifier le rappel d'installation enregistré.");
-    return false;
+    return dismissedUntil > Date.now();
   }
 }
 
 function rememberDismissal() {
-  dismissedInMemory = true;
+  dismissedUntil = Date.now() + DISMISS_DURATION;
   try {
-    localStorage.setItem(DISMISSED_AT_KEY, String(Date.now()));
+    localStorage.setItem(DISMISSED_AT_KEY, String(dismissedUntil));
   } catch (error) {
     console.error("Impossible d'enregistrer le rappel d'installation.", error);
   }
-  try {
-    sessionStorage.setItem(SESSION_DISMISSED_KEY, "true");
-  } catch (error) {
-    console.error("Impossible d'enregistrer le rappel pour cette session.", error);
-  }
-}
-
-function rememberInstallation() {
-  try {
-    localStorage.setItem(INSTALLED_KEY, "true");
-  } catch (error) {
-    console.error("Impossible d'enregistrer l'installation de l'application.", error);
-  }
-}
-
-function wasInstalled() {
-  try {
-    return localStorage.getItem(INSTALLED_KEY) === "true";
-  } catch (error) {
-    console.error("Impossible de vérifier l'état d'installation enregistré.", error);
-    return false;
-  }
-}
-
-function isRunningAsApp() {
-  const standaloneNavigator = navigator as Navigator & { standalone?: boolean };
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    standaloneNavigator.standalone === true
-  );
 }
 
 function isAppleMobileDevice() {
@@ -111,9 +72,34 @@ export function PwaInstallPrompt() {
   const [visible, setVisible] = useState(false);
   const [helpVisible, setHelpVisible] = useState(false);
   const [installError, setInstallError] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const deferredPrompt = useRef<InstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
   const [appleDevice, setAppleDevice] = useState(false);
   const [macSafari, setMacSafari] = useState(false);
+
+  const requestInstallation = useCallback(async () => {
+    const prompt = deferredPrompt.current;
+    if (!prompt) {
+      setHelpVisible(true);
+      return;
+    }
+
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      deferredPrompt.current = null;
+      if (choice.outcome === "accepted") {
+        markPwaInstalled();
+        setInstalled(true);
+        setVisible(false);
+        setHelpVisible(false);
+      }
+    } catch (error) {
+      console.error("La demande d'installation PWA n'a pas pu être lancée.", error);
+      setInstallError(true);
+      deferredPrompt.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -122,42 +108,61 @@ export function PwaInstallPrompt() {
       });
     }
 
-    if (isRunningAsApp()) return;
-
     setAppleDevice(isAppleMobileDevice());
     setMacSafari(isMacSafari());
 
-    const showTimer = window.setTimeout(() => {
-      if (!wasInstalled() && !wasDismissedRecently()) setVisible(true);
-    }, 3000);
-
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
-      setInstallPrompt(event as InstallPromptEvent);
+      const prompt = event as InstallPromptEvent;
+      deferredPrompt.current = prompt;
+      setHelpVisible(false);
     };
     const onAppInstalled = () => {
-      rememberInstallation();
+      markPwaInstalled();
+      setInstalled(true);
       setVisible(false);
-      setInstallPrompt(null);
+      setHelpVisible(false);
+      deferredPrompt.current = null;
     };
     const onOpenInstall = () => {
-      if (isRunningAsApp() || wasInstalled()) return;
-      setHelpVisible(false);
+      if (isPwaInstalled()) {
+        setInstalled(true);
+        setVisible(false);
+        return;
+      }
+
       setInstallError(false);
-      setVisible(true);
+      if (deferredPrompt.current) {
+        void requestInstallation();
+      } else {
+        setHelpVisible(true);
+        setVisible(true);
+      }
     };
+
+    const alreadyInstalled = isPwaInstalled();
+    setInstalled(alreadyInstalled);
+    if (alreadyInstalled) {
+      markPwaInstalled();
+    }
+
+    const showTimer = alreadyInstalled
+      ? undefined
+      : window.setTimeout(() => {
+          if (!isPwaInstalled() && !wasDismissedRecently()) setVisible(true);
+        }, 3000);
 
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
     window.addEventListener(OPEN_INSTALL_EVENT, onOpenInstall);
 
     return () => {
-      window.clearTimeout(showTimer);
+      if (showTimer !== undefined) window.clearTimeout(showTimer);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
       window.removeEventListener(OPEN_INSTALL_EVENT, onOpenInstall);
     };
-  }, []);
+  }, [requestInstallation]);
 
   const onDismiss = () => {
     rememberDismissal();
@@ -165,32 +170,12 @@ export function PwaInstallPrompt() {
     setHelpVisible(false);
   };
 
-  const onInstall = async () => {
-    if (!installPrompt) {
-      setHelpVisible(true);
-      return;
-    }
-
-    try {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      setInstallPrompt(null);
-      if (choice.outcome === "accepted") {
-        rememberDismissal();
-        setVisible(false);
-      }
-    } catch (error) {
-      console.error("La demande d'installation PWA n'a pas pu être lancée.", error);
-      setInstallError(true);
-      setHelpVisible(true);
-      setInstallPrompt(null);
-    }
-  };
-
   const onOpenChange = (open: boolean) => {
     if (!open && visible) onDismiss();
     else setVisible(open);
   };
+
+  if (installed) return null;
 
   return (
     <Dialog open={visible} onOpenChange={onOpenChange}>
@@ -248,19 +233,20 @@ export function PwaInstallPrompt() {
                 <strong className="text-foreground">« Ajouter à l’écran d’accueil »</strong>.
               </p>
             )}
-            {installError ? (
-              <p className="mt-2 text-destructive">
-                L’installation directe n’est pas disponible pour le moment. Vous pouvez suivre ces
-                étapes manuelles.
-              </p>
-            ) : null}
           </div>
+        ) : null}
+
+        {installError ? (
+          <p className="text-center text-sm text-destructive">
+            La demande d’installation native n’a pas pu être lancée. Réessayez depuis le menu de
+            votre navigateur.
+          </p>
         ) : null}
 
         <div className="mt-1 flex flex-col gap-2">
           <button
             type="button"
-            onClick={() => void onInstall()}
+            onClick={() => void requestInstallation()}
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <Download className="size-4" aria-hidden="true" />

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Download, Heart, Menu, ShoppingCart, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -8,6 +8,7 @@ import { useCartIds } from "@/lib/realtime";
 import { useSettings } from "@/lib/settings";
 import danyLogo from "@/assets/danyLogo.png";
 import { useSignedUrl } from "@/lib/media";
+import { INSTALL_STATE_EVENT, isPwaInstalled, OPEN_INSTALL_EVENT } from "@/lib/pwa-install";
 
 const links = [
   { to: "/", label: "Accueil" },
@@ -17,17 +18,28 @@ const links = [
 ] as const;
 
 function openInstallPrompt() {
-  window.dispatchEvent(new Event("dany-beats:open-install-prompt"));
+  window.dispatchEvent(new Event(OPEN_INSTALL_EVENT));
 }
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const [installed, setInstalled] = useState<boolean | null>(null);
   const { user, isAdmin, profile } = useAuth();
   const { data: settings } = useSettings();
   const { data: cartIds } = useCartIds();
   const cartCount = cartIds?.length ?? 0;
   const { data: logoUrl } = useSignedUrl("site-assets", settings?.logo_path);
   const brandName = settings?.site_name || settings?.producer_name || "Dany Beats";
+
+  useEffect(() => {
+    const onInstallStateChange = (event: Event) => {
+      setInstalled((event as CustomEvent<boolean>).detail);
+    };
+
+    window.addEventListener(INSTALL_STATE_EVENT, onInstallStateChange);
+    setInstalled(isPwaInstalled());
+    return () => window.removeEventListener(INSTALL_STATE_EVENT, onInstallStateChange);
+  }, []);
 
   return (
     <header className="site-header sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
@@ -61,10 +73,12 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="ghost" size="sm" onClick={openInstallPrompt}>
-            <Download />
-            Installer
-          </Button>
+          {installed === false ? (
+            <Button variant="ghost" size="sm" onClick={openInstallPrompt}>
+              <Download />
+              Installer
+            </Button>
+          ) : null}
           {isAdmin ? (
             <Button asChild variant="ghost" size="sm">
               <Link to="/admin">Administration</Link>
@@ -113,17 +127,19 @@ export function Header() {
       {open ? (
         <div className="border-t border-border bg-background px-5 py-4 md:hidden">
           <nav aria-label="Navigation mobile" className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                openInstallPrompt();
-              }}
-              className="site-mobile-link flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-primary"
-            >
-              <Download className="size-4" aria-hidden="true" />
-              Installer DANY BEATS
-            </button>
+            {installed === false ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  openInstallPrompt();
+                }}
+                className="site-mobile-link flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-primary"
+              >
+                <Download className="size-4" aria-hidden="true" />
+                Installer DANY BEATS
+              </button>
+            ) : null}
             {links.map((l) => (
               <Link
                 key={l.to}
