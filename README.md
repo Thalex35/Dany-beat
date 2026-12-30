@@ -125,6 +125,104 @@ Database schema changes are maintained in `supabase/migrations/`. Storage bucket
 
 The publishable key is intended for client use with the project's Row Level Security policies. Privileged service-role credentials must remain server-side.
 
+### Web Push notifications
+
+The push feature asks signed-in users for permission only after they click **Activer les
+notifications**. Each browser/device stores its own authenticated subscription. The profile
+settings enable or remove the current device; the database sends notifications for published
+beats, replies to a user's comment, and likes on another user's comment. Draft saves and edits
+do not create beat-publication notifications. The notification icon and badge both use the
+existing square DANY BEATS app icon at `/icons/app-icon-192-v2.png`.
+
+The notification outbox, RLS policies, comment likes, event triggers, delivery records, and
+bounded database retry job are in
+`supabase/migrations/20261230000000_web_push_notifications.sql`. The migration enables
+Supabase `pg_net` and `pg_cron`; `pg_cron` retries an unprocessed dispatch or failed device
+delivery, while the Edge Function records each device result and removes endpoints rejected
+as expired by the push service. Event and per-device keys prevent duplicate notifications.
+
+#### Configure and deploy
+
+1. Generate a VAPID key pair locally. Keep the private key in a password manager or secret
+   store; never put it in a `VITE_` variable or commit it.
+
+   ```sh
+   npx --yes web-push@3.6.7 generate-vapid-keys --json
+   ```
+
+2. Generate a separate high-entropy webhook secret:
+
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+3. Configure the Supabase Edge Function secrets (replace each placeholder with the generated
+   value; `VAPID_SUBJECT` must be a valid `mailto:` or HTTPS contact URI):
+
+   ```sh
+   supabase secrets set --project-ref nmazlkadzwbqucnxqixg PUSH_EVENT_WEBHOOK_SECRET=YOUR_WEBHOOK_SECRET VAPID_PUBLIC_KEY=YOUR_VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY=YOUR_VAPID_PRIVATE_KEY VAPID_SUBJECT=mailto:YOUR_EMAIL_ADDRESS PUSH_SITE_URL=https://dany-beat.vercel.app
+   ```
+
+   Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Do not
+   expose or add the service-role key to frontend environment variables.
+
+4. Store the **same** webhook secret in Supabase Vault under the exact name the database
+   trigger reads. Run this once in the Supabase SQL Editor; do not commit or share the
+   substituted secret:
+
+   ```sql
+   select vault.create_secret('YOUR_WEBHOOK_SECRET', 'push_event_webhook_secret', 'DB to push-dispatch authentication');
+   ```
+
+5. Link the project and apply the migration:
+
+   ```sh
+   supabase link --project-ref nmazlkadzwbqucnxqixg
+   supabase db push
+   ```
+
+6. Deploy the dispatcher. It intentionally has JWT verification disabled because requests
+   originate from the database; it authenticates every request with the secret header stored
+   above. Do not remove that check or expose the endpoint secret.
+
+   ```sh
+   supabase functions deploy push-dispatch --project-ref nmazlkadzwbqucnxqixg --no-verify-jwt
+   ```
+
+7. Set only the VAPID **public** key in the frontend build environment and rebuild/redeploy
+   the site. For local development, add it to `.env.local`:
+
+   ```dotenv
+   VITE_VAPID_PUBLIC_KEY=YOUR_VAPID_PUBLIC_KEY
+   ```
+
+   Add the same variable in the Vercel project's environment settings for each deployment
+   environment. The production site must be served over HTTPS.
+
+#### Verify the feature
+
+- Sign in with a test account in a supported browser, open the site, and click the explicit
+  notification opt-in button. Confirm the browser's native permission prompt appears only
+  after that click and the profile shows the current device as enabled.
+- Publish a test beat (do not merely save a draft or edit an existing published beat); verify
+  one notification arrives with the official DANY BEATS icon and opens that beat.
+- From a second test account, reply to the first account's comment and like that comment.
+  Verify the owner receives the two relevant notifications, the actor receives neither, and
+  clicking each notification opens the beat/comment. Repeating an already-recorded event
+  must not create another delivery.
+- Enable notifications in another browser/device for the same account to verify independent
+  subscriptions. Disable each device from its profile settings and confirm it stops receiving
+  new notifications.
+- Check the Supabase `push_notification_events` and `push_notification_deliveries` tables for
+  the outbox event and per-device delivery status. Test background/closed-app rendering on
+  physical devices; OS and browser policy determine whether notification presentation is
+  available.
+
+The browser's native permission/installation UI and actual push delivery cannot be fully
+verified by a local unit test. They require configured Supabase secrets, a deployed Edge
+Function, an HTTPS frontend, a supported browser, and user-granted permission. iOS/iPadOS
+push requires an installed Home Screen web app and a compatible Safari version.
+
 ## CI
 
 GitHub Actions runs `npm ci`, the production build, and the test suite on Node.js 20 and 22 for pushes and pull requests targeting `main`.

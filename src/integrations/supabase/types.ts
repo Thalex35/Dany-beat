@@ -168,6 +168,35 @@ export type Database = {
           },
         ];
       };
+      comment_likes: {
+        Row: {
+          comment_id: string;
+          created_at: string;
+          id: string;
+          user_id: string;
+        };
+        Insert: {
+          comment_id: string;
+          created_at?: string;
+          id?: string;
+          user_id: string;
+        };
+        Update: {
+          comment_id?: string;
+          created_at?: string;
+          id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "comment_likes_comment_id_fkey";
+            columns: ["comment_id"];
+            isOneToOne: false;
+            referencedRelation: "comments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       likes: {
         Row: {
           beat_id: string;
@@ -544,6 +573,27 @@ export type Database = {
           _user_id: string;
         };
         Returns: boolean;
+      };
+      has_push_subscription: {
+        Args: { _endpoint: string };
+        Returns: boolean;
+      };
+      upsert_push_subscription: {
+        Args: { _auth: string; _endpoint: string; _p256dh: string };
+        Returns: boolean;
+      };
+      delete_push_subscription: {
+        Args: { _endpoint: string };
+        Returns: boolean;
+      };
+      claim_push_notification_delivery: {
+        Args: {
+          _endpoint_hash: string;
+          _event_id: string;
+          _subscription_id: string;
+          _user_id: string;
+        };
+        Returns: string;
       };
     };
     Enums: {

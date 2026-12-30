@@ -37,14 +37,75 @@ self.addEventListener("activate", (event) => {
             console.error("Impossible de retirer l'ancien badge de l'application.", error);
           }
         }
-        try {
-          const notifications = await self.registration.getNotifications();
-          notifications.forEach((notification) => notification.close());
-        } catch (error) {
-          console.error("Impossible de fermer les anciennes notifications.", error);
-        }
         await self.clients.claim();
       }),
+  );
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (error) {
+    console.error("Le contenu de la notification push n'est pas valide.", error);
+  }
+
+  const notificationUrl = new URL("/icons/app-icon-192-v2.png", self.location.origin).href;
+  const body =
+    payload && typeof payload === "object" && typeof payload.body === "string"
+      ? payload.body
+      : "Découvrez les nouveautés DANNY BEATS.";
+  const title =
+    payload && typeof payload === "object" && typeof payload.title === "string"
+      ? payload.title
+      : "DANNY BEATS";
+  const rawUrl =
+    payload && typeof payload === "object" && typeof payload.url === "string" ? payload.url : "/";
+  const parsedUrl = new URL(rawUrl, self.location.origin);
+  const targetUrl =
+    parsedUrl.origin === self.location.origin && parsedUrl.pathname.startsWith("/")
+      ? parsedUrl.href
+      : new URL("/", self.location.origin).href;
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: notificationUrl,
+      badge: notificationUrl,
+      data: { url: targetUrl },
+      tag:
+        payload && typeof payload === "object" && typeof payload.tag === "string"
+          ? payload.tag
+          : undefined,
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawUrl = event.notification.data?.url;
+  let targetUrl = new URL("/", self.location.origin);
+  if (typeof rawUrl === "string") {
+    try {
+      const candidate = new URL(rawUrl, self.location.origin);
+      if (candidate.origin === self.location.origin) targetUrl = candidate;
+    } catch (error) {
+      console.error("Impossible d'ouvrir la destination de la notification.", error);
+    }
+  }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+      for (const client of clients) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          if (client.url !== targetUrl.href && "navigate" in client) {
+            await client.navigate(targetUrl.href);
+          }
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(targetUrl.href);
+    }),
   );
 });
 

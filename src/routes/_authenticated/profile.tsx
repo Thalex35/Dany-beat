@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BeatCard } from "@/components/site/BeatCard";
 import { Cover } from "@/components/site/Cover";
 import { SiteLayout } from "@/components/site/SiteLayout";
+import { PushNotificationSettings } from "@/components/site/PushNotificationSettings";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { EmptyState, Skeleton } from "@/components/ui/states";
@@ -54,7 +55,8 @@ export function CartPage() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (user?.id) window.localStorage.setItem(`dany-cart-licenses:${user.id}`, JSON.stringify(savedLicenses));
+    if (user?.id)
+      window.localStorage.setItem(`dany-cart-licenses:${user.id}`, JSON.stringify(savedLicenses));
   }, [savedLicenses, user?.id]);
 
   const total = beats.reduce((sum, beat) => {
@@ -67,7 +69,12 @@ export function CartPage() {
     const license = beat.licenses.find((item) => item.id === licenseId);
     if (!license) return;
     setSavedLicenses((current) => ({ ...current, [beat.id]: license.id }));
-    updateLicense.mutate({ beatId: beat.id, licenseId: license.id, licenseName: license.name, licensePrice: license.price });
+    updateLicense.mutate({
+      beatId: beat.id,
+      licenseId: license.id,
+      licenseName: license.name,
+      licensePrice: license.price,
+    });
   }
 
   async function checkout() {
@@ -75,26 +82,38 @@ export function CartPage() {
     const selectedBeats = beats.map((beat) => {
       const selectedId = savedLicenses[beat.id] ?? beat.cart_license_id;
       const license = beat.licenses.find((item) => item.id === selectedId);
-      return { beat, price: Number(license?.price ?? beat.cart_license_price ?? beat.price ?? 0), licenseName: license?.name ?? beat.cart_license_name };
+      return {
+        beat,
+        price: Number(license?.price ?? beat.cart_license_price ?? beat.price ?? 0),
+        licenseName: license?.name ?? beat.cart_license_name,
+      };
     });
-    const { error } = await supabase.from("purchase_requests").insert(beats.map((beat) => ({
-      user_id: user.id,
-      email: user.email ?? "",
-      beat_id: beat.id,
-      beat_title: beat.title,
-      price: selectedBeats.find((item) => item.beat.id === beat.id)?.price ?? Number(beat.price ?? 0),
-    })));
+    const { error } = await supabase.from("purchase_requests").insert(
+      beats.map((beat) => ({
+        user_id: user.id,
+        email: user.email ?? "",
+        beat_id: beat.id,
+        beat_title: beat.title,
+        price:
+          selectedBeats.find((item) => item.beat.id === beat.id)?.price ?? Number(beat.price ?? 0),
+      })),
+    );
     openWhatsapp({
       phone: settings.whatsapp_number,
       text: [
         `Bonjour ${settings.producer_name}, je suis intéressé(e) par les beats suivants :`,
-        ...selectedBeats.map(({ beat, price, licenseName }) => `- ${beat.title}${licenseName ? ` (${licenseName})` : ""} - ${formatPrice(price)}`),
+        ...selectedBeats.map(
+          ({ beat, price, licenseName }) =>
+            `- ${beat.title}${licenseName ? ` (${licenseName})` : ""} - ${formatPrice(price)}`,
+        ),
         `Total estimé : ${formatPrice(total)}`,
         `Mon nom : ${profile?.display_name ?? user.email ?? ""}`,
       ].join("\n"),
     });
     if (error) {
-      toast.info("WhatsApp est ouvert. La demande sera enregistrée dès que la connexion sera disponible.");
+      toast.info(
+        "WhatsApp est ouvert. La demande sera enregistrée dès que la connexion sera disponible.",
+      );
     }
   }
 
@@ -105,25 +124,134 @@ export function CartPage() {
           <ShoppingCart className="size-8" aria-hidden="true" />
           Mon panier
         </h1>
-        <p className="mt-3 text-sm text-muted-foreground">{beats.length} beat{beats.length > 1 ? "s" : ""} sélectionné{beats.length > 1 ? "s" : ""}. Choisissez vos licences avant de contacter le producteur.</p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {beats.length} beat{beats.length > 1 ? "s" : ""} sélectionné{beats.length > 1 ? "s" : ""}.
+          Choisissez vos licences avant de contacter le producteur.
+        </p>
         {cart.isPending ? (
-          <div className="mt-10 space-y-4"><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div>
+          <div className="mt-10 space-y-4">
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </div>
         ) : cart.isError ? (
-          <div className="mt-10"><EmptyState title="Impossible de charger le panier" description="Réessayez dans un instant. Vos articles ne sont pas supprimés." action={<Button size="sm" onClick={() => void cart.refetch()}>Réessayer</Button>} /></div>
+          <div className="mt-10">
+            <EmptyState
+              title="Impossible de charger le panier"
+              description="Réessayez dans un instant. Vos articles ne sont pas supprimés."
+              action={
+                <Button size="sm" onClick={() => void cart.refetch()}>
+                  Réessayer
+                </Button>
+              }
+            />
+          </div>
         ) : beats.length === 0 ? (
-          <div className="mt-10"><EmptyState title="Votre panier est vide" description="Ajoutez des beats depuis leur fiche pour les retrouver ici." action={<Button asChild size="sm"><Link to="/beats">Découvrir les beats</Link></Button>} /></div>
+          <div className="mt-10">
+            <EmptyState
+              title="Votre panier est vide"
+              description="Ajoutez des beats depuis leur fiche pour les retrouver ici."
+              action={
+                <Button asChild size="sm">
+                  <Link to="/beats">Découvrir les beats</Link>
+                </Button>
+              }
+            />
+          </div>
         ) : (
           <div className="mt-10">
             <ul className="divide-y divide-border rounded-2xl ring-1 ring-border">
               {beats.map((beat) => {
-                const selectedId = savedLicenses[beat.id] ?? beat.cart_license_id ?? beat.licenses[0]?.id;
+                const selectedId =
+                  savedLicenses[beat.id] ?? beat.cart_license_id ?? beat.licenses[0]?.id;
                 const selectedLicense = beat.licenses.find((license) => license.id === selectedId);
-                return <li key={beat.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5"><Cover path={beat.cover_path} alt={`Pochette de ${beat.title}`} className="size-20 shrink-0 rounded-xl" /><div className="min-w-0 flex-1"><Link to="/beats/$slug" params={{ slug: beat.slug }} search={{ autoplay: false }} className="block truncate text-sm font-medium hover:text-primary">{beat.title}</Link><p className="mt-0.5 text-xs text-muted-foreground">{[beat.genre, beat.mood].filter(Boolean).join(" • ") || "Instrumentale"} {beat.bpm ? `• ${beat.bpm} BPM` : ""}</p><label className="mt-3 block text-xs text-muted-foreground">Licence<select value={selectedId ?? ""} onChange={(event) => selectLicense(beat, event.target.value)} className="mt-1 block h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground sm:max-w-xs"><option value="" disabled>Choisir une licence</option>{beat.licenses.map((license) => <option key={license.id} value={license.id}>{license.name} - {formatPrice(license.price)}</option>)}</select></label></div><span className="font-display shrink-0 font-medium text-primary">{formatPrice(selectedLicense?.price ?? beat.cart_license_price ?? beat.price)}</span><button type="button" aria-label={`Retirer ${beat.title} du panier`} disabled={toggle.isPending} onClick={() => toggle.mutate({ beatId: beat.id, inCart: true })} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface hover:text-destructive disabled:opacity-50"><Trash2 className="size-4" aria-hidden="true" /></button></li>;
+                return (
+                  <li
+                    key={beat.id}
+                    className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5"
+                  >
+                    <Cover
+                      path={beat.cover_path}
+                      alt={`Pochette de ${beat.title}`}
+                      className="size-20 shrink-0 rounded-xl"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to="/beats/$slug"
+                        params={{ slug: beat.slug }}
+                        search={{ autoplay: false }}
+                        className="block truncate text-sm font-medium hover:text-primary"
+                      >
+                        {beat.title}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {[beat.genre, beat.mood].filter(Boolean).join(" • ") || "Instrumentale"}{" "}
+                        {beat.bpm ? `• ${beat.bpm} BPM` : ""}
+                      </p>
+                      <label className="mt-3 block text-xs text-muted-foreground">
+                        Licence
+                        <select
+                          value={selectedId ?? ""}
+                          onChange={(event) => selectLicense(beat, event.target.value)}
+                          className="mt-1 block h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground sm:max-w-xs"
+                        >
+                          <option value="" disabled>
+                            Choisir une licence
+                          </option>
+                          {beat.licenses.map((license) => (
+                            <option key={license.id} value={license.id}>
+                              {license.name} - {formatPrice(license.price)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <span className="font-display shrink-0 font-medium text-primary">
+                      {formatPrice(selectedLicense?.price ?? beat.cart_license_price ?? beat.price)}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Retirer ${beat.title} du panier`}
+                      disabled={toggle.isPending}
+                      onClick={() => toggle.mutate({ beatId: beat.id, inCart: true })}
+                      className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface hover:text-destructive disabled:opacity-50"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
               })}
             </ul>
-            <div className="mt-6 space-y-3 rounded-2xl p-5 ring-1 ring-border"><div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Sous-total</span><span>{formatPrice(total)}</span></div><div className="flex items-center justify-between border-t border-border pt-3"><span className="font-medium">Total à payer</span><span className="font-display text-xl font-semibold text-primary">{formatPrice(total)}</span></div></div>
-            <div className="mt-8 rounded-3xl p-6 ring-1 ring-border"><p className="text-sm text-muted-foreground">Votre message sera prérempli dans WhatsApp. Il ne vous restera qu'à appuyer sur envoyer.</p><Button variant="whatsapp" size="lg" className="mt-5" disabled={!settings?.whatsapp_number} onClick={() => void checkout()}><MessageCircle />Demander l'achat par WhatsApp</Button></div>
-            <Button asChild variant="outline" className="mt-4"><Link to="/beats">Continuer les achats</Link></Button>
+            <div className="mt-6 space-y-3 rounded-2xl p-5 ring-1 ring-border">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Sous-total</span>
+                <span>{formatPrice(total)}</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-border pt-3">
+                <span className="font-medium">Total à payer</span>
+                <span className="font-display text-xl font-semibold text-primary">
+                  {formatPrice(total)}
+                </span>
+              </div>
+            </div>
+            <div className="mt-8 rounded-3xl p-6 ring-1 ring-border">
+              <p className="text-sm text-muted-foreground">
+                Votre message sera prérempli dans WhatsApp. Il ne vous restera qu'à appuyer sur
+                envoyer.
+              </p>
+              <Button
+                variant="whatsapp"
+                size="lg"
+                className="mt-5"
+                disabled={!settings?.whatsapp_number}
+                onClick={() => void checkout()}
+              >
+                <MessageCircle />
+                Demander l'achat par WhatsApp
+              </Button>
+            </div>
+            <Button asChild variant="outline" className="mt-4">
+              <Link to="/beats">Continuer les achats</Link>
+            </Button>
           </div>
         )}
       </div>
@@ -235,6 +363,8 @@ function ProfileView() {
             {save.isPending ? "Enregistrement…" : "Enregistrer les modifications"}
           </Button>
         </form>
+
+        <PushNotificationSettings />
 
         <section id="favorites" className="profile-favorites mt-16 scroll-mt-24">
           <h2 className="font-display text-2xl font-semibold tracking-tight">Beats favoris</h2>

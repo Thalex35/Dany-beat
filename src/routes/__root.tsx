@@ -16,6 +16,7 @@ import { AuthProvider } from "../lib/auth";
 import { PlayerProvider } from "../lib/player";
 import { PlayerBar } from "../components/site/PlayerBar";
 import { PwaInstallPrompt } from "../components/site/PwaInstallPrompt";
+import { PushNotificationPrompt } from "../components/site/PushNotificationPrompt";
 import { PwaSplashScreen } from "../components/site/PwaSplashScreen";
 import { Toaster } from "../components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -248,6 +249,7 @@ function RootContent() {
           <PlayerBar />
           <Toaster position="top-center" />
           <PwaInstallPrompt />
+          <PushNotificationPrompt />
         </PlayerProvider>
       </AuthProvider>
     </SiteThemeProvider>
