@@ -153,6 +153,12 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="fr">
       <head>
         <HeadContent />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.addEventListener('beforeinstallprompt', function(event) { event.preventDefault(); window.__danyBeatsDeferredInstallPrompt = event; });",
+          }}
+        />
       </head>
       <body>
         {children}

@@ -29,6 +29,12 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<InstallChoice>;
 };
 
+declare global {
+  interface Window {
+    __danyBeatsDeferredInstallPrompt?: InstallPromptEvent | undefined;
+  }
+}
+
 const DISMISSED_AT_KEY = "dany-beats-install-dismissed-at";
 const DISMISS_DURATION = 7 * 24 * 60 * 60 * 1000;
 let dismissedUntil = 0;
@@ -78,7 +84,9 @@ export function PwaInstallPrompt() {
   const [visible, setVisible] = useState(false);
   const [helpVisible, setHelpVisible] = useState(false);
   const [installError, setInstallError] = useState(false);
-  const deferredPrompt = useRef<InstallPromptEvent | null>(null);
+  const deferredPrompt = useRef<InstallPromptEvent | null>(
+    typeof window === "undefined" ? null : (window.__danyBeatsDeferredInstallPrompt ?? null),
+  );
   const [installed, setInstalled] = useState(false);
   const [appleDevice, setAppleDevice] = useState(false);
   const [macSafari, setMacSafari] = useState(false);
@@ -94,6 +102,7 @@ export function PwaInstallPrompt() {
       await prompt.prompt();
       const choice = await prompt.userChoice;
       deferredPrompt.current = null;
+      window.__danyBeatsDeferredInstallPrompt = undefined;
       if (choice.outcome === "accepted") {
         markPwaInstalled();
         setInstalled(true);
@@ -104,6 +113,7 @@ export function PwaInstallPrompt() {
       console.error("La demande d'installation PWA n'a pas pu être lancée.", error);
       setInstallError(true);
       deferredPrompt.current = null;
+      window.__danyBeatsDeferredInstallPrompt = undefined;
     }
   }, []);
 
@@ -122,6 +132,7 @@ export function PwaInstallPrompt() {
       event.preventDefault();
       const prompt = event as InstallPromptEvent;
       deferredPrompt.current = prompt;
+      window.__danyBeatsDeferredInstallPrompt = prompt;
       setHelpVisible(false);
     };
     const onAppInstalled = () => {
@@ -130,6 +141,7 @@ export function PwaInstallPrompt() {
       setVisible(false);
       setHelpVisible(false);
       deferredPrompt.current = null;
+      window.__danyBeatsDeferredInstallPrompt = undefined;
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key !== PWA_INSTALLED_KEY || event.newValue !== "true") return;
@@ -137,6 +149,7 @@ export function PwaInstallPrompt() {
       setVisible(false);
       setHelpVisible(false);
       deferredPrompt.current = null;
+      window.__danyBeatsDeferredInstallPrompt = undefined;
     };
     const onOpenInstall = () => {
       if (isPwaInstalled()) {
@@ -187,6 +200,10 @@ export function PwaInstallPrompt() {
     window.addEventListener("appinstalled", onAppInstalled);
     window.addEventListener(OPEN_INSTALL_EVENT, onOpenInstall);
     window.addEventListener("storage", onStorage);
+    if (window.__danyBeatsDeferredInstallPrompt) {
+      deferredPrompt.current = window.__danyBeatsDeferredInstallPrompt;
+      setHelpVisible(false);
+    }
 
     return () => {
       active = false;
