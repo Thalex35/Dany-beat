@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   decodeVapidPublicKey,
+  describePushSetupError,
   requestPermissionAfterClick,
   shouldShowPushPrompt,
   supportsPush,
@@ -57,6 +58,43 @@ describe("push capability and first-visit prompt", () => {
         subscribed: true,
       }),
     ).toBe(false);
+  });
+});
+
+describe("push setup error messages", () => {
+  it("explains common Supabase setup failures without exposing raw server errors", () => {
+    expect(
+      describePushSetupError({
+        code: "PGRST202",
+        message: "Could not find the function in the schema cache",
+      }),
+    ).toContain("Appliquez les migrations Web Push");
+    expect(
+      describePushSetupError({
+        message: "Anonymous sign-ins are disabled",
+      }),
+    ).toContain("Activez les connexions anonymes");
+    expect(
+      describePushSetupError({
+        code: "23514",
+        message: "push_subscriptions_endpoint_check",
+      }),
+    ).toContain("migration de correction");
+  });
+
+  it("reports a safe diagnostic reference for otherwise unknown failures", () => {
+    expect(
+      describePushSetupError({
+        code: "NETWORK_ERROR",
+        message: "private push endpoint details",
+      }),
+    ).toContain("référence NETWORK_ERROR");
+    expect(
+      describePushSetupError({
+        code: "NETWORK_ERROR",
+        message: "private push endpoint details",
+      }),
+    ).not.toContain("private push endpoint details");
   });
 });
 

@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import {
   browserSupportsPush,
   decodeVapidPublicKey,
+  describePushSetupError,
   requestPermissionAfterClick,
 } from "@/lib/push-notifications";
 
@@ -22,7 +23,7 @@ function publicVapidKey() {
 
 function friendlyError(error: unknown) {
   console.error("Push notification configuration failed.", error);
-  return "Les notifications n’ont pas pu être configurées. Réessayez dans un instant.";
+  return describePushSetupError(error);
 }
 
 export function usePushNotifications() {

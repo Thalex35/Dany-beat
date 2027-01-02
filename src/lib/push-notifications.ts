@@ -26,6 +26,45 @@ export function shouldShowPushPrompt({
   return supported && !dismissed && !subscribed;
 }
 
+export function describePushSetupError(error: unknown) {
+  const details =
+    error && typeof error === "object"
+      ? {
+          code: "code" in error && typeof error.code === "string" ? error.code : "",
+          name: "name" in error && typeof error.name === "string" ? error.name : "",
+          message: "message" in error && typeof error.message === "string" ? error.message : "",
+        }
+      : { code: "", name: "", message: "" };
+  const message = details.message.toLowerCase();
+
+  if (/anonymous sign-ins are disabled|anonymous sign-in.*disabled/.test(message)) {
+    return "Supabase bloque la création du compte visiteur. Activez les connexions anonymes dans les réglages Auth du projet.";
+  }
+  if (
+    details.code === "PGRST202" ||
+    /schema cache|could not find the function|function .* does not exist/.test(message)
+  ) {
+    return "Les fonctions Push de Supabase sont absentes du schéma API. Appliquez les migrations Web Push puis rechargez le schéma.";
+  }
+  if (details.code === "23514" || message.includes("push_subscriptions_endpoint_check")) {
+    return "Supabase a rejeté l’endpoint de cet appareil. Appliquez la migration de correction des abonnements Push.";
+  }
+  if (details.code === "42501" || /permission denied for function/.test(message)) {
+    return "La session n’a pas les droits Supabase requis pour gérer les abonnements Push. Reconnectez-vous et vérifiez les permissions RPC.";
+  }
+  if (/vapid|applicationserverkey/.test(message)) {
+    return "La clé VAPID est absente ou invalide. Vérifiez la clé publique Vercel et sa paire privée côté Supabase.";
+  }
+  if (details.name === "NotAllowedError") {
+    return "Le navigateur a bloqué les notifications ou l’abonnement Push. Autorisez les notifications du site dans ses réglages.";
+  }
+
+  const reference = details.code || details.name;
+  return reference
+    ? `Les notifications n’ont pas pu être configurées (référence ${reference}). Réessayez dans un instant.`
+    : "Les notifications n’ont pas pu être configurées. Réessayez dans un instant.";
+}
+
 export function decodeVapidPublicKey(value: string) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   if (!normalized || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) {
