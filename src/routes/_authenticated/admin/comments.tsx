@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
+import { DetectedLinks } from "@/components/site/DetectedLinks";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteComment } from "@/lib/comments";
 
@@ -104,7 +105,9 @@ function AdminCommentsPage() {
                   on <span className="font-medium">{comment.beat?.title ?? "Unknown beat"}</span> ·{" "}
                   {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
                 </p>
-                <p className="mt-1 text-sm whitespace-pre-wrap">{comment.content}</p>
+                <p className="mt-1 text-sm whitespace-pre-wrap">
+                  <DetectedLinks text={comment.content} />
+                </p>
               </div>
               <ConfirmDialog
                 trigger={

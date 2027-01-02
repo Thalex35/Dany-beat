@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { Textarea } from "@/components/ui/field";
 import { EmptyState, Skeleton } from "@/components/ui/states";
+import { DetectedLinks } from "@/components/site/DetectedLinks";
 import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth";
@@ -281,7 +282,7 @@ export function Comments({ beatId }: { beatId: string }) {
                   </div>
                 </div>
                 <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
-                  {c.content}
+                  <DetectedLinks text={c.content} />
                 </p>
                 {user ? (
                   <button
@@ -329,7 +330,7 @@ export function Comments({ beatId }: { beatId: string }) {
                         ) : null}
                       </div>
                       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                        {reply.content}
+                        <DetectedLinks text={reply.content} />
                       </p>
                     </div>
                   ))}

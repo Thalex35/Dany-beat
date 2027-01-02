@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Cover } from "@/components/site/Cover";
+import { DetectedLinks } from "@/components/site/DetectedLinks";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import {
@@ -759,7 +760,11 @@ function AdminBeats() {
                   {selectedBeat.featured ? <Badge tone="accent">À la une</Badge> : null}
                 </div>
                 <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
-                  {selectedBeat.description || "Aucune description pour ce beat."}
+                  {selectedBeat.description ? (
+                    <DetectedLinks text={selectedBeat.description} />
+                  ) : (
+                    "Aucune description pour ce beat."
+                  )}
                 </p>
                 <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border sm:grid-cols-4">
                   {[

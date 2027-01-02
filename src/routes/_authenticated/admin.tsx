@@ -3,6 +3,7 @@ import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-rout
 import {
   ExternalLink,
   LayoutDashboard,
+  Link as LinkIcon,
   LogOut,
   Music4,
   Settings,
@@ -39,6 +40,7 @@ const tabs = [
   { to: "/admin", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
   { to: "/admin/beats", label: "Beats", icon: Music4, exact: false },
   { to: "/admin/cart", label: "Panier", icon: ShoppingCart, exact: false },
+  { to: "/admin/links", label: "Liens détectés", icon: LinkIcon, exact: false },
   { to: "/admin/users", label: "Utilisateurs", icon: Users, exact: false },
   { to: "/admin/settings", label: "Paramètres", icon: Settings, exact: false },
 ] as const;

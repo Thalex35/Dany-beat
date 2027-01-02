@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Comments } from "@/components/site/Comments";
+import { DetectedLinks } from "@/components/site/DetectedLinks";
 import { CartButton } from "@/components/site/BeatCard";
 import { Cover } from "@/components/site/Cover";
 import { LikeButton } from "@/components/site/LikeButton";
@@ -413,7 +414,7 @@ function BeatDetailPage() {
 
             {beat.description ? (
               <p className="mt-6 max-w-xl leading-relaxed whitespace-pre-line text-muted-foreground">
-                {beat.description}
+                <DetectedLinks text={beat.description} />
               </p>
             ) : null}
 
