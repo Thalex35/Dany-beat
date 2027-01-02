@@ -35,10 +35,9 @@ describe("push capability and first-visit prompt", () => {
     ).toBe(false);
   });
 
-  it("only shows the prompt to a signed-in, supported, not-yet-subscribed user who has not dismissed it", () => {
+  it("shows the opt-in prompt to a supported visitor unless dismissed or subscribed", () => {
     expect(
       shouldShowPushPrompt({
-        authenticated: true,
         supported: true,
         dismissed: false,
         subscribed: false,
@@ -46,18 +45,16 @@ describe("push capability and first-visit prompt", () => {
     ).toBe(true);
     expect(
       shouldShowPushPrompt({
-        authenticated: false,
         supported: true,
-        dismissed: false,
+        dismissed: true,
         subscribed: false,
       }),
     ).toBe(false);
     expect(
       shouldShowPushPrompt({
-        authenticated: true,
         supported: true,
-        dismissed: true,
-        subscribed: false,
+        dismissed: false,
+        subscribed: true,
       }),
     ).toBe(false);
   });

@@ -4,6 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 import {
   canRetryPush,
   notificationForPushEvent,
+  shouldNotifyBeatSubscriber,
   shouldNotifyRecipient,
   type PushEvent,
   type PushEventType,
@@ -172,16 +173,81 @@ Deno.serve(async (request: Request) => {
     if (pageRows.length < 1000) break;
   }
 
-  const payload = JSON.stringify({
+  const inboxUsers = [
+    ...new Set(
+      subscriptions
+        .filter(
+          (subscription) =>
+            typedEvent.event_type !== "beat_published" ||
+            shouldNotifyBeatSubscriber(typedEvent.actor_user_id, subscription.user_id),
+        )
+        .map((subscription) => subscription.user_id),
+    ),
+  ];
+  if (inboxUsers.length) {
+    const { error: inboxError } = await admin.from("push_notification_inbox").upsert(
+      inboxUsers.map((userId) => ({
+        event_id: typedEvent.id,
+        user_id: userId,
+        event_type: typedEvent.event_type,
+        payload: typedEvent.payload,
+      })),
+      { onConflict: "event_id,user_id", ignoreDuplicates: true },
+    );
+    if (inboxError) {
+      console.error("Unable to record push notifications in the inbox.", inboxError);
+      return jsonResponse({ error: "Unable to record push notifications." }, 500);
+    }
+  }
+
+  const unreadCounts = new Map<string, number>();
+  for (const userId of inboxUsers) {
+    const { count, error: countError } = await admin
+      .from("push_notification_inbox")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .is("read_at", null);
+    if (countError) {
+      console.error("Unable to count unread push notifications.", countError);
+      return jsonResponse({ error: "Unable to count unread notifications." }, 500);
+    }
+    unreadCounts.set(userId, count ?? 0);
+  }
+
+  let image: string | undefined;
+  const coverPath = typedEvent.payload["cover_path"];
+  if (typeof coverPath === "string" && coverPath.length > 0) {
+    const { data: signedCover, error: coverError } = await admin.storage
+      .from("covers")
+      .createSignedUrl(coverPath, 60 * 60 * 24 * 7);
+    if (coverError)
+      console.error("Unable to create the beat cover notification image.", coverError);
+    else image = signedCover.signedUrl;
+  } else {
+    const thumbnail = typedEvent.payload["youtube_thumbnail_url"];
+    if (typeof thumbnail === "string" && thumbnail.startsWith("https://")) image = thumbnail;
+  }
+
+  const notificationPayload = {
     ...notification,
     icon: new URL("/icons/app-icon-192-v2.png", parsedSiteUrl).href,
     badge: new URL("/icons/app-icon-192-v2.png", parsedSiteUrl).href,
-  });
+    image,
+    timestamp: Date.now(),
+  };
   let delivered = 0;
   let failed = 0;
   let skipped = 0;
 
   for (const subscription of subscriptions) {
+    if (
+      typedEvent.event_type === "beat_published" &&
+      !shouldNotifyBeatSubscriber(typedEvent.actor_user_id, subscription.user_id)
+    ) {
+      skipped += 1;
+      continue;
+    }
+
     const hash = await endpointDigest(subscription.endpoint);
     const { data: deliveryId, error: claimError } = await admin.rpc(
       "claim_push_notification_delivery",
@@ -211,7 +277,10 @@ Deno.serve(async (request: Request) => {
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },
           },
-          payload,
+          JSON.stringify({
+            ...notificationPayload,
+            badgeCount: unreadCounts.get(subscription.user_id) ?? 0,
+          }),
           { TTL: 60 * 60 * 24 },
         );
         statusCode = response.statusCode;

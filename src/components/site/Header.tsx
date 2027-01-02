@@ -3,6 +3,7 @@ import { Download, Heart, Menu, ShoppingCart, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { NotificationCenter } from "@/components/site/NotificationCenter";
 import { useAuth } from "@/lib/auth";
 import { useCartIds } from "@/lib/realtime";
 import { useSettings } from "@/lib/settings";
@@ -98,6 +99,7 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
+          <NotificationCenter />
           {installed === false ? (
             <Button variant="ghost" size="sm" onClick={openInstallPrompt}>
               <Download />
@@ -139,14 +141,17 @@ export function Header() {
           )}
         </div>
 
-        <button
-          className="button-contour grid size-9 place-items-center rounded-full ring-1 ring-border md:hidden"
-          aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? <X className="size-4" /> : <Menu className="size-4" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <NotificationCenter />
+          <button
+            className="button-contour grid size-9 place-items-center rounded-full ring-1 ring-border"
+            aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X className="size-4" /> : <Menu className="size-4" />}
+          </button>
+        </div>
       </div>
 
       {open ? (

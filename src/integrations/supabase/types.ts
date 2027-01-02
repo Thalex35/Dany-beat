@@ -8,6 +8,36 @@ export type Database = {
   };
   public: {
     Tables: {
+      push_notification_inbox: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          event_type: string;
+          id: string;
+          payload: Json;
+          read_at: string | null;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          event_id: string;
+          event_type: string;
+          id?: string;
+          payload?: Json;
+          read_at?: string | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          event_id?: string;
+          event_type?: string;
+          id?: string;
+          payload?: Json;
+          read_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       analytics_events: {
         Row: {
           beat_id: string | null;

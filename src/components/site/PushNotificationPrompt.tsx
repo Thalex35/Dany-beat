@@ -10,43 +10,39 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
-import { useAuth } from "@/lib/auth";
 import { shouldShowPushPrompt } from "@/lib/push-notifications";
 
-function promptKey(userId: string) {
-  return `dany-beats-push-prompt-dismissed:${userId}`;
+function promptKey() {
+  return "dany-beats-push-prompt-dismissed";
 }
 
-function wasDismissed(userId: string) {
+function wasDismissed() {
   try {
-    return localStorage.getItem(promptKey(userId)) === "true";
+    return localStorage.getItem(promptKey()) === "true";
   } catch (error) {
     console.error("Impossible de lire la préférence de notifications.", error);
     return false;
   }
 }
 
-function rememberDismissal(userId: string) {
+function rememberDismissal() {
   try {
-    localStorage.setItem(promptKey(userId), "true");
+    localStorage.setItem(promptKey(), "true");
   } catch (error) {
     console.error("Impossible d'enregistrer la préférence de notifications.", error);
   }
 }
 
 export function PushNotificationPrompt() {
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
   const push = usePushNotifications();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!userId || push.loading || push.subscribed) return;
+    if (push.loading || push.subscribed) return;
     if (
       !shouldShowPushPrompt({
-        authenticated: true,
         supported: push.supported,
-        dismissed: wasDismissed(userId),
+        dismissed: wasDismissed(),
         subscribed: push.subscribed,
       })
     ) {
@@ -55,17 +51,17 @@ export function PushNotificationPrompt() {
 
     const timer = window.setTimeout(() => setVisible(true), 1800);
     return () => window.clearTimeout(timer);
-  }, [push.loading, push.subscribed, push.supported, userId]);
+  }, [push.loading, push.subscribed, push.supported]);
 
   const dismiss = () => {
-    if (user) rememberDismissal(user.id);
+    rememberDismissal();
     setVisible(false);
   };
 
   const enable = async () => {
     const result = await push.enable();
     if (result.enabled) {
-      if (user) rememberDismissal(user.id);
+      rememberDismissal();
       setVisible(false);
       toast.success("Les notifications DANY BEATS sont activées.");
     }

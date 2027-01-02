@@ -26,7 +26,7 @@ function friendlyError(error: unknown) {
 }
 
 export function usePushNotifications() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
   const [state, setState] = useState<PushState>({
     loading: true,
@@ -52,6 +52,12 @@ export function usePushNotifications() {
       };
     }
 
+    if (authLoading) {
+      return () => {
+        active = false;
+      };
+    }
+
     const permission = Notification.permission;
     if (!userId) {
       setState({ loading: false, supported, permission, subscribed: false, error: null });
@@ -62,7 +68,8 @@ export function usePushNotifications() {
 
     void (async () => {
       try {
-        const registration = await navigator.serviceWorker.register("/sw.js");
+        const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();
         let subscribed = false;
         if (subscription) {
@@ -91,11 +98,40 @@ export function usePushNotifications() {
     return () => {
       active = false;
     };
+  }, [authLoading, userId]);
+
+  useEffect(() => {
+    if (!("BroadcastChannel" in window)) return;
+    const channel = new BroadcastChannel("dany-beats-push");
+    channel.addEventListener("message", (event) => {
+      if (event.data?.type === "dany-beats-pushsubscriptionchange") {
+        void (async () => {
+          try {
+            const registration = await navigator.serviceWorker.ready;
+            const subscription = await registration.pushManager.getSubscription();
+            if (!subscription || !userId) return;
+            const keys = subscription.toJSON().keys;
+            if (!keys?.["p256dh"] || !keys["auth"]) return;
+            await supabase.rpc("upsert_push_subscription", {
+              _endpoint: subscription.endpoint,
+              _p256dh: keys["p256dh"],
+              _auth: keys["auth"],
+            });
+          } catch (error) {
+            console.error("Push subscription changed but could not be synchronized.", error);
+          }
+        })();
+      }
+    });
+    return () => channel.close();
   }, [userId]);
 
   const enable = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: null }));
     try {
+      if (authLoading) {
+        throw new Error("Veuillez patienter pendant le chargement de votre session.");
+      }
       if (!browserSupportsPush()) {
         setState({
           loading: false,
@@ -122,11 +158,13 @@ export function usePushNotifications() {
       }
 
       if (!userId) {
-        throw new Error("Connectez-vous pour associer les notifications à votre compte.");
+        const { error } = await supabase.auth.signInAnonymously();
+        if (error) throw error;
       }
       const key = publicVapidKey();
       if (!key) throw new Error("La clé publique VAPID n’est pas configurée.");
-      const registration = await navigator.serviceWorker.register("/sw.js");
+      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
@@ -161,15 +199,18 @@ export function usePushNotifications() {
       }));
       return { enabled: false, permission: Notification.permission };
     }
-  }, [userId]);
+  }, [authLoading, userId]);
 
   const disable = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: null }));
     try {
-      if (!userId) throw new Error("Connectez-vous pour gérer vos notifications.");
       const registration = await navigator.serviceWorker.getRegistration("/");
       const subscription = await registration?.pushManager.getSubscription();
       if (subscription) {
+        if (!userId) {
+          const { error: signInError } = await supabase.auth.signInAnonymously();
+          if (signInError) throw signInError;
+        }
         const { error } = await supabase.rpc("delete_push_subscription", {
           _endpoint: subscription.endpoint,
         });

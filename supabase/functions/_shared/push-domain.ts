@@ -10,6 +10,7 @@ export type PushNotification = {
   title: string;
   body: string;
   url: string;
+  tag?: string;
 };
 
 function text(value: unknown, fallback = "") {
@@ -28,10 +29,12 @@ export function notificationForPushEvent(event: PushEvent): PushNotification | n
     const title = text(payload["title"]);
     if (!title) return null;
     const description = text(payload["description"]);
+    const beatId = text(payload["beat_id"]);
     return {
       title: "Nouveau beat disponible !",
       body: `Un nouveau beat vient d’être publié : ${title}.${description ? ` ${description}` : ""}`,
       url: slugPath(payload),
+      tag: beatId ? `beat-published:${beatId}` : undefined,
     };
   }
 
@@ -46,6 +49,9 @@ export function notificationForPushEvent(event: PushEvent): PushNotification | n
       title: "Nouvelle réponse à votre feedback !",
       body: `${actor} vient de répondre à votre commentaire sur ${beatTitle}.${preview ? ` « ${preview} »` : ""}`,
       url: slugPath(payload, commentId),
+      tag: text(payload["reply_id"])
+        ? `comment-reply:${text(payload["reply_id"])}`
+        : `comment-reply:${commentId}`,
     };
   }
 
@@ -53,6 +59,7 @@ export function notificationForPushEvent(event: PushEvent): PushNotification | n
     title: "Quelqu’un aime votre feedback !",
     body: `${actor} vient d’aimer votre commentaire sur ${beatTitle}.`,
     url: slugPath(payload, commentId),
+    tag: `comment-like:${commentId}`,
   };
 }
 
@@ -62,6 +69,10 @@ export function canRetryPush(statusCode: number | null, attempt: number) {
 
 export function shouldNotifyRecipient(actorId: string | null, recipientId: string | null) {
   return recipientId !== null && recipientId !== actorId;
+}
+
+export function shouldNotifyBeatSubscriber(actorId: string | null, subscriberId: string) {
+  return actorId !== subscriberId;
 }
 
 export function shouldClaimDelivery(

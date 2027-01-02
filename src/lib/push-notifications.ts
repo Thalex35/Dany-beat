@@ -15,17 +15,15 @@ export function supportsPush(capabilities: PushCapabilities) {
 }
 
 export function shouldShowPushPrompt({
-  authenticated,
   supported,
   dismissed,
   subscribed,
 }: {
-  authenticated: boolean;
   supported: boolean;
   dismissed: boolean;
   subscribed: boolean;
 }) {
-  return authenticated && supported && !dismissed && !subscribed;
+  return supported && !dismissed && !subscribed;
 }
 
 export function decodeVapidPublicKey(value: string) {
@@ -48,6 +46,18 @@ export async function requestPermissionAfterClick(
 }
 
 export function browserSupportsPush() {
+  const standaloneNavigator = navigator as Navigator & { standalone?: boolean };
+  const appleMobile =
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    standaloneNavigator.standalone === true;
+
+  if (appleMobile && !standalone) {
+    return false;
+  }
+
   return supportsPush({
     secureContext: window.isSecureContext,
     notifications: "Notification" in window,

@@ -4,6 +4,7 @@ import {
   canRetryPush,
   notificationForPushEvent,
   shouldClaimDelivery,
+  shouldNotifyBeatSubscriber,
   shouldNotifyRecipient,
 } from "./push-domain";
 
@@ -94,5 +95,11 @@ describe("push delivery policy", () => {
     expect(shouldNotifyRecipient("same-user", "same-user")).toBe(false);
     expect(shouldNotifyRecipient("actor", "comment-owner")).toBe(true);
     expect(shouldNotifyRecipient("actor", null)).toBe(false);
+  });
+
+  it("does not send beat publications to the publishing author", () => {
+    expect(shouldNotifyBeatSubscriber("author-id", "author-id")).toBe(false);
+    expect(shouldNotifyBeatSubscriber("author-id", "listener-id")).toBe(true);
+    expect(shouldNotifyBeatSubscriber(null, "listener-id")).toBe(true);
   });
 });

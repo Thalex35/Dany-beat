@@ -127,12 +127,15 @@ The publishable key is intended for client use with the project's Row Level Secu
 
 ### Web Push notifications
 
-The push feature asks signed-in users for permission only after they click **Activer les
-notifications**. Each browser/device stores its own authenticated subscription. The profile
-settings enable or remove the current device; the database sends notifications for published
-beats, replies to a user's comment, and likes on another user's comment. Draft saves and edits
-do not create beat-publication notifications. The notification icon and badge both use the
-existing square DANY BEATS app icon at `/icons/app-icon-192-v2.png`.
+The push feature asks visitors for permission only after an explicit opt-in action. An
+anonymous Supabase Auth session is created for visitors who are not signed in, so each
+browser/device subscription and notification inbox has an owner without requiring an account.
+The profile settings and header notification center enable or remove the current device; the
+database sends notifications for published beats, replies to a user's comment, and likes on
+another user's comment. Draft saves and edits do not create beat-publication notifications.
+Each beat is notified at most once, even if it is later unpublished and republished. The
+notification icon and badge both use the existing square DANY BEATS app icon at
+`/icons/app-icon-192-v2.png`.
 
 The notification outbox, RLS policies, comment likes, event triggers, delivery records, and
 bounded database retry job are in
@@ -140,23 +143,60 @@ bounded database retry job are in
 Supabase `pg_net` and `pg_cron`; `pg_cron` retries an unprocessed dispatch or failed device
 delivery, while the Edge Function records each device result and removes endpoints rejected
 as expired by the push service. Event and per-device keys prevent duplicate notifications.
+The `push_notification_inbox` table stores read state per subscriber and only allows its
+owner to read notifications or mark them as read. The Edge Function uses the server-only
+service role to populate that inbox.
+
+#### Background delivery and Android requirements
+
+After a user grants browser and operating-system notification permission and the device
+subscription is saved, Supabase sends Web Push directly to the browser's push service. The
+Edge Function does not need an open DANY BEATS page, an active Supabase Realtime connection,
+or a current page login to deliver a notification. The service worker's `push` handler calls
+`showNotification`; the click handler opens or focuses the requested beat/comment URL.
+
+Background delivery requires HTTPS, a valid VAPID key pair, an active device subscription,
+a browser with Web Push support, permission enabled in both browser and Android settings,
+and network access for the device and push service. On Android, use a current Chrome-based
+browser and allow DANY BEATS notifications on the lock screen. Do Not Disturb, disabled
+lock-screen previews, battery/data restrictions, and manufacturer-specific background
+policies may suppress or delay presentation. Push services may retain a message while the
+device is temporarily offline, but this dispatcher sets a 24-hour TTL; delivery is not
+guaranteed after that period.
+
+Closing the DANY BEATS tab or installed PWA normally is different from force-stopping the
+browser in Android system settings. A force-stopped browser may not receive background push
+until the user launches it again. The user must opt in once on each browser/device; after
+that, the page need not remain open. No app can override Android notification, battery,
+network, or Do Not Disturb settings.
+
+For physical Android acceptance testing, enroll a test device, then test separately while
+the PWA is in the background, after closing it normally, and with the phone locked. Trigger
+a reply to the test account's comment from another account and verify the notification
+arrives, then tap it and verify it opens the beat/comment. Check
+`push_notification_deliveries` for a `sent` result. A desktop/unit test of the service
+worker cannot replace these real-device checks.
 
 #### Configure and deploy
 
-1. Generate a VAPID key pair locally. Keep the private key in a password manager or secret
+1. Enable anonymous sign-ins in the Supabase project's Auth provider settings (and configure
+   CAPTCHA/rate limits if available). Anonymous sign-in is used only after a visitor chooses
+   to activate push notifications.
+
+2. Generate a VAPID key pair locally. Keep the private key in a password manager or secret
    store; never put it in a `VITE_` variable or commit it.
 
    ```sh
    npx --yes web-push@3.6.7 generate-vapid-keys --json
    ```
 
-2. Generate a separate high-entropy webhook secret:
+3. Generate a separate high-entropy webhook secret:
 
    ```sh
    node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
    ```
 
-3. Configure the Supabase Edge Function secrets (replace each placeholder with the generated
+4. Configure the Supabase Edge Function secrets (replace each placeholder with the generated
    value; `VAPID_SUBJECT` must be a valid `mailto:` or HTTPS contact URI):
 
    ```sh
@@ -166,7 +206,7 @@ as expired by the push service. Event and per-device keys prevent duplicate noti
    Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Do not
    expose or add the service-role key to frontend environment variables.
 
-4. Store the **same** webhook secret in Supabase Vault under the exact name the database
+5. Store the **same** webhook secret in Supabase Vault under the exact name the database
    trigger reads. Run this once in the Supabase SQL Editor; do not commit or share the
    substituted secret:
 
@@ -174,14 +214,14 @@ as expired by the push service. Event and per-device keys prevent duplicate noti
    select vault.create_secret('YOUR_WEBHOOK_SECRET', 'push_event_webhook_secret', 'DB to push-dispatch authentication');
    ```
 
-5. Link the project and apply the migration:
+6. Link the project and apply the migrations:
 
    ```sh
    supabase link --project-ref nmazlkadzwbqucnxqixg
    supabase db push
    ```
 
-6. Deploy the dispatcher. It intentionally has JWT verification disabled because requests
+7. Deploy the dispatcher. It intentionally has JWT verification disabled because requests
    originate from the database; it authenticates every request with the secret header stored
    above. Do not remove that check or expose the endpoint secret.
 
@@ -189,7 +229,7 @@ as expired by the push service. Event and per-device keys prevent duplicate noti
    supabase functions deploy push-dispatch --project-ref nmazlkadzwbqucnxqixg --no-verify-jwt
    ```
 
-7. Set only the VAPID **public** key in the frontend build environment and rebuild/redeploy
+8. Set only the VAPID **public** key in the frontend build environment and rebuild/redeploy
    the site. For local development, add it to `.env.local`:
 
    ```dotenv
@@ -201,18 +241,18 @@ as expired by the push service. Event and per-device keys prevent duplicate noti
 
 #### Verify the feature
 
-- Sign in with a test account in a supported browser, open the site, and click the explicit
-  notification opt-in button. Confirm the browser's native permission prompt appears only
-  after that click and the profile shows the current device as enabled.
+- In a supported browser, open the site and choose **Activer les notifications**. Confirm the
+  browser's native permission prompt appears only after that click, an anonymous Supabase
+  session is created when needed, and the header/profile show the device as enabled.
 - Publish a test beat (do not merely save a draft or edit an existing published beat); verify
   one notification arrives with the official DANY BEATS icon and opens that beat.
 - From a second test account, reply to the first account's comment and like that comment.
   Verify the owner receives the two relevant notifications, the actor receives neither, and
   clicking each notification opens the beat/comment. Repeating an already-recorded event
   must not create another delivery.
-- Enable notifications in another browser/device for the same account to verify independent
-  subscriptions. Disable each device from its profile settings and confirm it stops receiving
-  new notifications.
+- Enable notifications in another browser/device to verify independent subscriptions. Check
+  the notification center, badge count, read-on-open behavior, and **Tout marquer comme lu**.
+  Disable each device and confirm it stops receiving new notifications.
 - Check the Supabase `push_notification_events` and `push_notification_deliveries` tables for
   the outbox event and per-device delivery status. Test background/closed-app rendering on
   physical devices; OS and browser policy determine whether notification presentation is

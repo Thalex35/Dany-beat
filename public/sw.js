@@ -1,4 +1,4 @@
-const CACHE_NAME = "dany-beats-v5";
+const CACHE_NAME = "dany-beats-v7";
 const APP_SHELL = [
   "/manifest.json",
   "/favicon.ico",
@@ -68,15 +68,53 @@ self.addEventListener("push", (event) => {
       : new URL("/", self.location.origin).href;
 
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon: notificationUrl,
-      badge: notificationUrl,
-      data: { url: targetUrl },
-      tag:
-        payload && typeof payload === "object" && typeof payload.tag === "string"
-          ? payload.tag
-          : undefined,
+    Promise.all([
+      self.registration.showNotification(title, {
+        body,
+        icon: notificationUrl,
+        badge: notificationUrl,
+        image:
+          payload && typeof payload === "object" && typeof payload.image === "string"
+            ? payload.image
+            : undefined,
+        data: { url: targetUrl },
+        tag:
+          payload && typeof payload === "object" && typeof payload.tag === "string"
+            ? payload.tag
+            : undefined,
+        timestamp:
+          payload && typeof payload === "object" && typeof payload.timestamp === "number"
+            ? payload.timestamp
+            : Date.now(),
+        renotify: false,
+        silent: false,
+      }),
+      payload && typeof payload === "object" && typeof payload.badgeCount === "number"
+        ? self.navigator.setAppBadge?.(payload.badgeCount)
+        : Promise.resolve(),
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: "dany-beats-push-received" });
+        }
+      }),
+    ]),
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    Promise.all([
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }),
+      event.oldSubscription?.unsubscribe().catch(() => undefined),
+    ]).then(([clients]) => {
+      for (const client of clients) {
+        client.postMessage({
+          type: "dany-beats-pushsubscriptionchange",
+        });
+      }
+      const channel = new BroadcastChannel("dany-beats-push");
+      channel.postMessage({ type: "dany-beats-pushsubscriptionchange" });
+      channel.close();
     }),
   );
 });
